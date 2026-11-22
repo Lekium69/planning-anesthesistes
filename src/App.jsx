@@ -1775,6 +1775,56 @@ const AnesthesistScheduler = () => {
       }
 
 
+      // ============================================
+      // RÈGLE DE LA VEILLE (appliquée après la rotation)
+      // La personne d'astreinte la veille d'un samedi, d'un dimanche ou d'un férié
+      // est aussi d'astreinte ce jour-là. Les chaînes s'enchaînent dans l'ordre
+      // chronologique : férié le vendredi → titulaire du jeudi pour le férié ET le WE,
+      // lundi férié → titulaire du WE, etc. Un férié tombant le WE a ses 2 lignes
+      // (astreinte_we + astreinte_ferie) au même titulaire.
+      // ============================================
+      {
+        const isWEKey = (k) => { const dow = parseDateKey(k).getDay(); return dow === 0 || dow === 6; };
+        const holderShift = (k) => isWEKey(k) ? 'astreinte_we' : holidaySet.has(k) ? 'astreinte_ferie' : 'astreinte';
+
+        // Titulaire d'astreinte par date, d'après les lignes générées
+        const holderByDate = {};
+        inserts.forEach(r => {
+          if (r.shift === holderShift(r.date) && r.anesthesist_id && !holderByDate[r.date]) holderByDate[r.date] = r.anesthesist_id;
+        });
+
+        // Veille du premier jour : prise dans le planning existant (titulaire uniquement)
+        const getHolder = (k) => {
+          if (holderByDate[k]) return holderByDate[k];
+          const entries = schedule[k]?.[holderShift(k)] || [];
+          const tit = entries.find(e => e.type === 'titulaire');
+          return entries.length === 1 && tit ? tit.id : null; // remplaçant ou ambigu : on ne propage pas
+        };
+
+        const d = new Date(startDate);
+        d.setHours(0, 0, 0, 0);
+        while (d <= endDate) {
+          const k = formatDateKey(d);
+          const we = isWEKey(k);
+          const fer = holidaySet.has(k);
+          if (we || fer) {
+            const veille = new Date(d);
+            veille.setDate(veille.getDate() - 1);
+            const holderId = getHolder(formatDateKey(veille));
+            if (holderId) {
+              const shifts = [...(we ? ['astreinte_we'] : []), ...(fer ? ['astreinte_ferie'] : [])];
+              // Retirer les lignes générées pour ces postes, puis poser le titulaire de la veille
+              for (let i = inserts.length - 1; i >= 0; i--) {
+                if (inserts[i].date === k && shifts.includes(inserts[i].shift)) inserts.splice(i, 1);
+              }
+              shifts.forEach(sh => inserts.push({ date: k, shift: sh, anesthesist_id: holderId, year: d.getFullYear() }));
+              holderByDate[k] = holderId;
+            }
+          }
+          d.setDate(d.getDate() + 1);
+        }
+      }
+
       // Insérer par batch
       for (let i = 0; i < inserts.length; i += 500) {
         const batch = inserts.slice(i, i + 500);
@@ -3932,7 +3982,9 @@ const AnesthesistScheduler = () => {
                 const getHolder = (dateKey) => {
                   const day = schedule[dateKey];
                   if (!day) return null;
-                  for (const sh of SHIFT_PRIORITY) {
+                  // Le week-end, le planning affiche l'astreinte WE : on la lit en priorité
+                  const priority = isWeekend(parseDateKey(dateKey)) ? ['astreinte_we', 'astreinte_ferie', 'astreinte'] : SHIFT_PRIORITY;
+                  for (const sh of priority) {
                     const entry = (day[sh] || [])[0];
                     if (!entry) continue;
                     if (entry.type === 'titulaire') {
@@ -4797,9 +4849,6 @@ const AnesthesistScheduler = () => {
                 <h3 className="font-bold mb-4">Notifications par email</h3>
                 {[
                   { key: 'notify_new_planning', label: 'Nouveau planning généré' },
-                  { key: 'notify_swap_request', label: "Demande d'échange reçue" },
-                  { key: 'notify_swap_response', label: 'Réponse à ma demande' },
-                  { key: 'notify_exchange_board', label: 'Nouvelle annonce sur la bourse' },
                 ].map(({ key, label }) => (
                   <label key={key} className="flex items-center gap-3 mb-3 cursor-pointer">
                     <input
