@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  Calendar, Users, RefreshCw, Download, Play, TrendingUp, ArrowLeftRight,
+  Calendar, Users, RefreshCw, Download, Play, TrendingUp,
   X, Check, LogIn, LogOut, Bell, Send, User, Moon, Building2,
   Stethoscope, Star, FileSpreadsheet, Printer, Settings, Home,
   CalendarOff, MessageSquare, Shield, ChevronLeft, ChevronRight,
-  Copy, ExternalLink, Clock, AlertCircle, Plus, Trash2, PlusCircle,
+  Copy, ExternalLink, AlertCircle, Trash2, PlusCircle,
   Eye, EyeOff, Percent, Phone, Mail, AlertTriangle, Edit2, UserPlus,
   BarChart3, UserCheck, Replace, Menu
 } from 'lucide-react';
@@ -214,13 +214,12 @@ const LoginPage = ({ onLogin }) => {
   const [resetSent, setResetSent] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
 
-  // Vérifier si l'email existe dans la base (anesthesists ou iades)
+  // Vérifier si l'email existe dans la base (anesthesists)
   const verifyEmail = async () => {
     setLoading(true);
     setError('');
 
     try {
-      // Vérifier dans anesthesists
       const { data: anesthData } = await supabase
         .from('anesthesists')
         .select('email')
@@ -228,19 +227,6 @@ const LoginPage = ({ onLogin }) => {
         .single();
 
       if (anesthData) {
-        setEmailVerified(true);
-        setLoading(false);
-        return;
-      }
-
-      // Vérifier dans iades
-      const { data: iadeData } = await supabase
-        .from('iades')
-        .select('email')
-        .eq('email', email.toLowerCase().trim())
-        .single();
-
-      if (iadeData) {
         setEmailVerified(true);
         setLoading(false);
         return;
@@ -341,13 +327,7 @@ const LoginPage = ({ onLogin }) => {
         .eq('email', email.toLowerCase().trim())
         .single();
 
-      const { data: iadeData } = await supabase
-        .from('iades')
-        .select('email')
-        .eq('email', email.toLowerCase().trim())
-        .single();
-
-      if (!anesthData && !iadeData) {
+      if (!anesthData) {
         setError("Aucun compte associé à cet email");
         setLoading(false);
         return;
@@ -631,13 +611,12 @@ const LoginPage = ({ onLogin }) => {
 // ============================================
 // COMPOSANT RECAP VIEW - Vue synthétique longue période
 // ============================================
-const RecapView = ({ anesthesists, schedule, remplacements, remplacants, iades, scheduleIades, isHoliday, getHolidayName, theme, currentUser }) => {
+const RecapView = ({ anesthesists, schedule, remplacements, remplacants, isHoliday, getHolidayName, theme, currentUser }) => {
   const [recapMonthStart, setRecapMonthStart] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   const [nbMonths, setNbMonths] = useState(2);
-  const [showIadesRecap, setShowIadesRecap] = useState(false);
 
   // Générer tous les jours de la période
   const getRecapDays = () => {
@@ -742,10 +721,6 @@ const RecapView = ({ anesthesists, schedule, remplacements, remplacants, iades, 
               </button>
             ))}
             <div className="border-l border-gray-300 h-6 mx-1"></div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={showIadesRecap} onChange={(e) => setShowIadesRecap(e.target.checked)} className="w-4 h-4 rounded" />
-              <span className="text-sm font-medium" style={{ color: theme.gray[600] }}>IADES</span>
-            </label>
             <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg text-sm font-medium border flex items-center gap-1 hover:bg-gray-50">
               <Printer className="w-4 h-4" /> Imprimer
             </button>
@@ -929,63 +904,6 @@ const RecapView = ({ anesthesists, schedule, remplacements, remplacants, iades, 
                 );
               })()}
 
-              {/* Section IADES */}
-              {showIadesRecap && iades.filter(i => i.is_titulaire && i.actif).length > 0 && (
-                <>
-                  <tr>
-                    <td colSpan={recapDays.length + 1} className="border-b py-1 px-3 text-xs font-bold uppercase tracking-wider" style={{ backgroundColor: '#059669', color: 'white' }}>
-                      IADES
-                    </td>
-                  </tr>
-                  {iades.filter(i => i.is_titulaire && i.actif).map(iade => (
-                    <tr key={iade.id} className="hover:bg-gray-50/50">
-                      <td className="sticky left-0 z-10 border-b border-r px-3 py-2 bg-white" style={{ minWidth: '140px' }}>
-                        <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: iade.color }} />
-                          <span className="text-sm font-medium truncate" style={{ color: theme.gray[800] }}>
-                            {iade.name.split(' ')[0]}
-                          </span>
-                        </div>
-                      </td>
-                      {recapDays.map((d, i) => {
-                        const dk = formatDateKey(d);
-                        const isWE = isWeekend(d);
-                        const isHol = isHoliday(d);
-                        const isToday = dk === today;
-                        const daySchedule = scheduleIades[dk];
-                        let hasShift = false;
-                        let heures = '';
-
-                        if (daySchedule) {
-                          Object.values(daySchedule).forEach(entries => {
-                            entries.forEach(e => {
-                              if (e.id === iade.id) {
-                                hasShift = true;
-                                if (e.heure_debut && e.heure_fin) {
-                                  heures = `${e.heure_debut?.slice(0,5)}-${e.heure_fin?.slice(0,5)}`;
-                                }
-                              }
-                            });
-                          });
-                        }
-
-                        return (
-                          <td key={i} className="border-b border-r text-center p-0" style={{
-                            minWidth: '36px', maxWidth: '36px',
-                            backgroundColor: hasShift ? '#d1fae5' : isToday ? '#eff6ff' : isWE ? theme.gray[50] : isHol ? '#fffbeb' : 'white',
-                          }} title={hasShift ? `${iade.name} - ${heures || 'Journée'} - ${d.toLocaleDateString('fr-FR')}` : ''}>
-                            {hasShift && (
-                              <span className="text-xs font-bold block py-1" style={{ color: '#065f46', fontSize: '10px' }}>
-                                ●
-                              </span>
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </>
-              )}
             </tbody>
           </table>
         </div>
@@ -1128,9 +1046,6 @@ const AnesthesistScheduler = () => {
   const [remplacements, setRemplacements] = useState([]);
   const [schedule, setSchedule] = useState({});
   const [holidays, setHolidays] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [swapRequests, setSwapRequests] = useState([]);
-  const [exchangeBoard, setExchangeBoard] = useState([]);
   const [unavailabilities, setUnavailabilities] = useState([]);
   // Journal des modifications récentes du planning (affiché à la direction/secrétariat)
   const [planningChanges, setPlanningChanges] = useState([]);
@@ -1147,28 +1062,6 @@ const AnesthesistScheduler = () => {
   // Mode visiteur
   const [showLoginModal, setShowLoginModal] = useState(false);
 
-  // IADES
-  const [iades, setIades] = useState([]);
-  const [scheduleIades, setScheduleIades] = useState({});
-  const [selectedIadesFilters, setSelectedIadesFilters] = useState(new Set());
-  const [iadesStatsPeriod, setIadesStatsPeriod] = useState({ start: '', end: '' });
-  const [editingIade, setEditingIade] = useState(null);
-  const [iadesMenuOpen, setIadesMenuOpen] = useState(false);
-  const [showIadesInPlanning, setShowIadesInPlanning] = useState(true);
-  const [iadesHeures, setIadesHeures] = useState([]);
-  const [currentIade, setCurrentIade] = useState(null);
-  
-  // IADES V2 - Nouvelles fonctionnalités
-  const [iadesPlagesFavorites, setIadesPlagesFavorites] = useState([]);
-  const [iadesInterimaires, setIadesInterimaires] = useState([]);
-  const [iadesConges, setIadesConges] = useState([]);
-  const [iadesPointages, setIadesPointages] = useState([]);
-  const [editingPlage, setEditingPlage] = useState(null);
-  const [editingInterimaire, setEditingInterimaire] = useState(null);
-  const [editingConge, setEditingConge] = useState(null);
-  const [editingPointage, setEditingPointage] = useState(null);
-  const [showPlanningModal, setShowPlanningModal] = useState(null); // {date, iade, horaires}
-
   // Modals
   const [editingRemplacant, setEditingRemplacant] = useState(null);
   const [editingAnesth, setEditingAnesth] = useState(null);
@@ -1181,8 +1074,6 @@ const AnesthesistScheduler = () => {
   const [currentWeekStart, setCurrentWeekStart] = useState(getMonday(new Date()));
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedFilters, setSelectedFilters] = useState(new Set());
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [showSwapModal, setShowSwapModal] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [showETPModal, setShowETPModal] = useState(false);
@@ -1220,33 +1111,21 @@ const AnesthesistScheduler = () => {
   // ============================================
   // Rôles table anesthesists:
   // - admin: accès total (planning anesth, génération auto, gestion utilisateurs)
-  // - user: anesthésiste (échanges, indispo, consultation)
+  // - user: anesthésiste (indispo, consultation)
   // - viewer: lecteur (consultation planning + listes uniquement)
-  //
-  // Champ is_iade_admin (boolean) dans anesthesists:
-  // - Si true, l'anesthésiste peut aussi gérer le planning IADE et les accès IADE
-  //
-  // Rôles table iades:
-  // - iade: IADE (consultation planning anesth + IADE + listes)
 
   const isAdmin = currentUser?.role === 'admin';
   const isViewer = currentUser?.role === 'viewer';
-  const isIade = currentUser?.role === 'iade';
   const isAnesthesiste = currentUser?.role === 'user';
-  const isIadeAdmin = currentUser?.is_iade_admin === true;
 
   // Permissions dérivées
   const canEditPlanning = isAdmin; // Seul l'admin peut modifier le planning anesthésiste
-  const canEditIadePlanning = isAdmin || isIadeAdmin; // Admin ou Admin IADE peut modifier le planning IADE
   const canManageAnesthesists = isAdmin; // Seul l'admin peut gérer les anesthésistes
-  const canManageIades = isAdmin || isIadeAdmin; // Admin ou Admin IADE peut gérer les IADEs
   const canGeneratePlanning = isAdmin; // Seul l'admin peut générer le planning auto
-  const canRequestSwap = isAdmin || isAnesthesiste; // Admin et anesthésistes peuvent demander des échanges
+  const canAccessSettings = isAdmin || isAnesthesiste; // Admin et anesthésistes : page Paramètres
   const canSetUnavailability = isAdmin || isAnesthesiste; // Admin et anesthésistes peuvent saisir des indispos
   const canViewPlanning = true; // Tout le monde peut voir les plannings
   const canViewContacts = true; // Tout le monde peut voir les coordonnées
-
-  const unreadCount = notifications.filter(n => !n.read).length;
 
   // ============================================
   // AUTH
@@ -1283,14 +1162,12 @@ const AnesthesistScheduler = () => {
       const depuis30j = new Date();
       depuis30j.setDate(depuis30j.getDate() - 30);
 
-      const [anesth, rempl, replmts, sched, hol, iadesData, schedIades, changesData] = await Promise.all([
+      const [anesth, rempl, replmts, sched, hol, changesData] = await Promise.all([
         supabase.from('anesthesists').select('*').order('id'),
         supabase.from('remplacants').select('*').eq('actif', true).order('name'),
         supabase.from('remplacements').select('*'),
         supabase.from('schedule').select('*').limit(100000),
         supabase.from('holidays').select('*'),
-        supabase.from('iades').select('*').order('name'),
-        supabase.from('schedule_iades').select('*').limit(100000),
         supabase.from('planning_changes').select('*')
           .gte('created_at', depuis30j.toISOString())
           .order('created_at', { ascending: false })
@@ -1347,78 +1224,11 @@ const AnesthesistScheduler = () => {
         setSchedule(scheduleMap);
       }
 
-      // IADES
-      if (iadesData.data) {
-        const IADES_COLORS = ['#059669', '#0891b2', '#7c3aed', '#db2777', '#ea580c', '#65a30d', '#0284c7', '#9333ea'];
-        const iadesWithColors = iadesData.data.map((i, index) => ({
-          ...i,
-          color: i.is_titulaire ? IADES_COLORS[index % IADES_COLORS.length] : '#6b7280'
-        }));
-        setIades(iadesWithColors);
-
-        if (selectedIadesFilters.size === 0) {
-          setSelectedIadesFilters(new Set(iadesWithColors.map(i => i.id)));
-        }
-
-        // Si connecté et pas encore identifié, vérifier si IADE
-        if (user && !currentUser) {
-          const iadeProfile = iadesWithColors.find(i => i.email === user.email);
-          if (iadeProfile) {
-            setCurrentIade(iadeProfile);
-            setCurrentUser({ ...iadeProfile, role: 'iade', name: iadeProfile.name });
-          }
-        }
-      }
-
-      // Schedule IADES
-      if (schedIades.data) {
-        const scheduleIadesMap = {};
-        schedIades.data.forEach(item => {
-          if (!scheduleIadesMap[item.date]) scheduleIadesMap[item.date] = {};
-          if (!scheduleIadesMap[item.date][item.shift]) scheduleIadesMap[item.date][item.shift] = [];
-          if (item.iade_id) {
-            scheduleIadesMap[item.date][item.shift].push({ type: 'titulaire', id: item.iade_id, scheduleId: item.id, heure_debut: item.heure_debut, heure_fin: item.heure_fin, plage_id: item.plage_id });
-          } else if (item.interimaire_id) {
-            scheduleIadesMap[item.date][item.shift].push({ type: 'interimaire', id: item.interimaire_id, scheduleId: item.id, heure_debut: item.heure_debut, heure_fin: item.heure_fin, plage_id: item.plage_id });
-          } else if (item.remplacant_name) {
-            scheduleIadesMap[item.date][item.shift].push({ type: 'remplacant', name: item.remplacant_name, scheduleId: item.id, heure_debut: item.heure_debut, heure_fin: item.heure_fin });
-          }
-        });
-        setScheduleIades(scheduleIadesMap);
-      }
-
       // 2. DONNÉES PRIVÉES - seulement si connecté
       if (!user) return;
 
-      const [notif, swaps, exchange, unavail, heuresData] = await Promise.all([
-        supabase.from('notifications').select('*, swap_request:swap_requests(*)').order('created_at', { ascending: false }),
-        supabase.from('swap_requests').select('*'),
-        supabase.from('exchange_board').select('*').order('created_at', { ascending: false }),
-        supabase.from('unavailabilities').select('*'),
-        supabase.from('iades_heures').select('*'),
-      ]);
-
-      if (notif.data) setNotifications(notif.data);
-      if (swaps.data) setSwapRequests(swaps.data);
-      if (exchange.data) setExchangeBoard(exchange.data);
+      const unavail = await supabase.from('unavailabilities').select('*');
       if (unavail.data) setUnavailabilities(unavail.data);
-      if (heuresData.data) setIadesHeures(heuresData.data);
-
-      // IADES V2
-      try {
-        const [plagesData, interimairesData, congesData, pointagesData] = await Promise.all([
-          supabase.from('iades_plages_favorites').select('*').eq('actif', true).order('ordre'),
-          supabase.from('iades_interimaires').select('*').order('name'),
-          supabase.from('iades_conges').select('*'),
-          supabase.from('iades_pointages').select('*'),
-        ]);
-        if (plagesData.data) setIadesPlagesFavorites(plagesData.data);
-        if (interimairesData.data) setIadesInterimaires(interimairesData.data);
-        if (congesData.data) setIadesConges(congesData.data);
-        if (pointagesData.data) setIadesPointages(pointagesData.data);
-      } catch (e) {
-        console.log('Tables IADES V2 non disponibles:', e.message);
-      }
 
       // Notifications admin
       try {
@@ -1440,7 +1250,7 @@ const AnesthesistScheduler = () => {
     } catch (error) {
       console.error('Erreur chargement données:', error);
     }
-  }, [user, selectedFilters.size, selectedIadesFilters.size]);
+  }, [user, selectedFilters.size]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -1897,21 +1707,6 @@ const AnesthesistScheduler = () => {
     await loadData();
   };
 
-  const handleSwapRequest = async (data) => {
-    await supabase.from('swap_requests').insert(data);
-    await loadData();
-  };
-
-  const respondToSwap = async (id, status) => {
-    await supabase.from('swap_requests').update({ status, responded_at: new Date().toISOString() }).eq('id', id);
-    await loadData();
-  };
-
-  const markNotificationRead = async (id) => {
-    await supabase.from('notifications').update({ read: true }).eq('id', id);
-    await loadData();
-  };
-
   const addUnavailability = async (data) => {
     await supabase.from('unavailabilities').insert(data);
     await loadData();
@@ -1919,21 +1714,6 @@ const AnesthesistScheduler = () => {
 
   const deleteUnavailability = async (id) => {
     await supabase.from('unavailabilities').delete().eq('id', id);
-    await loadData();
-  };
-
-  const postToExchangeBoard = async (data) => {
-    await supabase.from('exchange_board').insert(data);
-    await loadData();
-  };
-
-  const takeFromExchangeBoard = async (id) => {
-    await supabase.from('exchange_board').update({ status: 'taken', taken_by: currentUser.id }).eq('id', id);
-    await loadData();
-  };
-
-  const closeExchangePost = async (id) => {
-    await supabase.from('exchange_board').update({ status: 'closed', closed_at: new Date().toISOString() }).eq('id', id);
     await loadData();
   };
 
@@ -1987,8 +1767,7 @@ const AnesthesistScheduler = () => {
         email: anesth.email,
         phone: anesth.phone,
         role: anesth.role,
-        etp: anesth.etp,
-        is_iade_admin: anesth.is_iade_admin || false
+        etp: anesth.etp
       }).eq('id', anesth.id);
     } else {
       await supabase.from('anesthesists').insert({
@@ -1996,8 +1775,7 @@ const AnesthesistScheduler = () => {
         email: anesth.email,
         phone: anesth.phone,
         role: anesth.role || 'user',
-        etp: anesth.etp || 0.5,
-        is_iade_admin: anesth.is_iade_admin || false
+        etp: anesth.etp || 0.5
       });
     }
 
@@ -2114,401 +1892,6 @@ const AnesthesistScheduler = () => {
     if (!canEditPlanning) return;
     await supabase.from('remplacements').delete().eq('id', id);
     await loadData();
-  };
-
-  // ============================================
-  // FONCTIONS IADES
-  // ============================================
-  const addIade = async (iadeData) => {
-    if (!canManageIades) return;
-    const { error } = await supabase.from('iades').insert(iadeData);
-    if (!error) await loadData();
-    return error;
-  };
-
-  const updateIade = async (id, iadeData) => {
-    if (!canManageIades) return;
-    const { error } = await supabase.from('iades').update(iadeData).eq('id', id);
-    if (!error) await loadData();
-    return error;
-  };
-
-  const deleteIade = async (id) => {
-    if (!canManageIades) return;
-    askConfirm('Supprimer cet IADE ?', async () => {
-      await supabase.from('schedule_iades').delete().eq('iade_id', id);
-      await supabase.from('iades').delete().eq('id', id);
-      await loadData();
-      showToast('IADE supprimé', 'success');
-    });
-  };
-
-  const assignIade = async (date, shift, iadeId, isRemplacant = false, remplacantName = null) => {
-    if (!canEditIadePlanning) return;
-    const dateKey = formatDateKey(date);
-    const year = new Date(date).getFullYear();
-
-    const insertData = {
-      date: dateKey,
-      shift,
-      year,
-      iade_id: isRemplacant ? null : iadeId,
-      remplacant_name: isRemplacant ? remplacantName : null
-    };
-
-    const { error } = await supabase.from('schedule_iades').insert(insertData);
-    if (!error) await loadData();
-    return error;
-  };
-
-  const removeIadeAssignment = async (scheduleId) => {
-    if (!canEditIadePlanning) return;
-    await supabase.from('schedule_iades').delete().eq('id', scheduleId);
-    await loadData();
-  };
-
-  const getAssignedIades = (date, shift) => {
-    const key = formatDateKey(date);
-    const entries = scheduleIades[key]?.[shift] || [];
-
-    return entries.map(entry => {
-      if (entry.type === 'titulaire') {
-        const iade = iades.find(i => i.id === entry.id);
-        if (iade && selectedIadesFilters.has(iade.id)) {
-          return { 
-            ...iade, 
-            isRemplacant: false, 
-            isInterimaire: false,
-            scheduleId: entry.scheduleId,
-            heure_debut: entry.heure_debut,
-            heure_fin: entry.heure_fin,
-            plage_id: entry.plage_id
-          };
-        }
-      } else if (entry.type === 'interimaire') {
-        const interimaire = iadesInterimaires.find(i => i.id === entry.id);
-        if (interimaire) {
-          return {
-            id: `int_${entry.scheduleId}`,
-            name: interimaire.name,
-            color: '#f59e0b', // Orange pour intérimaires
-            isRemplacant: false,
-            isInterimaire: true,
-            scheduleId: entry.scheduleId,
-            heure_debut: entry.heure_debut,
-            heure_fin: entry.heure_fin,
-            plage_id: entry.plage_id
-          };
-        }
-      } else if (entry.type === 'remplacant') {
-        return {
-          id: `r_${entry.scheduleId}`,
-          name: entry.name,
-          color: '#6b7280',
-          isRemplacant: true,
-          isInterimaire: false,
-          scheduleId: entry.scheduleId,
-          heure_debut: entry.heure_debut,
-          heure_fin: entry.heure_fin
-        };
-      }
-      return null;
-    }).filter(Boolean);
-  };
-
-  const calculateIadesStats = (startDate = null, endDate = null) => {
-    const stats = {};
-
-    // Initialiser les stats pour tous les IADES
-    iades.forEach(iade => {
-      stats[iade.id] = {
-        ...iade,
-        total: 0,
-        totalHeures: 0,
-        journees: {}
-      };
-    });
-
-    // Compter les jours travaillés
-    Object.entries(scheduleIades).forEach(([dateKey, shifts]) => {
-      if (startDate && dateKey < startDate) return;
-      if (endDate && dateKey > endDate) return;
-
-      Object.entries(shifts).forEach(([shift, entries]) => {
-        entries.forEach(entry => {
-          if (entry.type === 'titulaire' && stats[entry.id]) {
-            if (!stats[entry.id].journees[dateKey]) {
-              stats[entry.id].journees[dateKey] = true;
-              stats[entry.id].total++;
-            }
-          }
-        });
-      });
-    });
-
-    // Ajouter les heures déclarées
-    iadesHeures.forEach(h => {
-      if (startDate && h.date < startDate) return;
-      if (endDate && h.date > endDate) return;
-      if (stats[h.iade_id]) {
-        stats[h.iade_id].totalHeures += h.heures || 0;
-      }
-    });
-
-    return Object.values(stats);
-  };
-
-  // Fonctions pour les heures IADES
-  const saveIadeHeures = async (iadeId, date, heures, commentaire = '') => {
-    const dateKey = formatDateKey(date);
-
-    // Vérifier si une entrée existe déjà
-    const existing = iadesHeures.find(h => h.iade_id === iadeId && h.date === dateKey);
-
-    if (existing) {
-      const { error } = await supabase.from('iades_heures').update({ heures, commentaire }).eq('id', existing.id);
-      if (!error) await loadData();
-      return error;
-    } else {
-      const { error } = await supabase.from('iades_heures').insert({
-        iade_id: iadeId,
-        date: dateKey,
-        heures,
-        commentaire
-      });
-      if (!error) await loadData();
-      return error;
-    }
-  };
-
-  const deleteIadeHeures = async (id) => {
-    askConfirm('Supprimer cette entrée ?', async () => {
-      await supabase.from('iades_heures').delete().eq('id', id);
-      await loadData();
-      showToast('Entrée supprimée', 'success');
-    });
-  };
-
-  // ============================================
-  // FONCTIONS IADES V2
-  // ============================================
-  
-  // --- Plages horaires favorites ---
-  const savePlage = async (plageData) => {
-    if (!canManageIades) return;
-    if (plageData.id) {
-      const { error } = await supabase.from('iades_plages_favorites').update(plageData).eq('id', plageData.id);
-      if (!error) await loadData();
-      return error;
-    } else {
-      const { error } = await supabase.from('iades_plages_favorites').insert(plageData);
-      if (!error) await loadData();
-      return error;
-    }
-  };
-
-  const deletePlage = async (id) => {
-    if (!canManageIades) return;
-    await supabase.from('iades_plages_favorites').delete().eq('id', id);
-    await loadData();
-  };
-
-  // --- Intérimaires ---
-  const saveInterimaire = async (data) => {
-    if (!canManageIades) return;
-    if (data.id) {
-      const { error } = await supabase.from('iades_interimaires').update(data).eq('id', data.id);
-      if (!error) await loadData();
-      return error;
-    } else {
-      const { error } = await supabase.from('iades_interimaires').insert(data);
-      if (!error) await loadData();
-      return error;
-    }
-  };
-
-  const deleteInterimaire = async (id) => {
-    if (!canManageIades) return;
-    askConfirm('Supprimer cet intérimaire ?', async () => {
-      await supabase.from('iades_interimaires').delete().eq('id', id);
-      await loadData();
-      showToast('Intérimaire supprimé', 'success');
-    });
-  };
-
-  // --- Congés ---
-  const getAnneeCp = (date) => {
-    const d = new Date(date);
-    const year = d.getFullYear();
-    const month = d.getMonth() + 1;
-    // Si entre janvier et mai, l'année CP a commencé l'année précédente
-    if (month < 6) {
-      return `${year - 1}-${year}`;
-    }
-    return `${year}-${year + 1}`;
-  };
-
-  const saveConge = async (congeData) => {
-    if (!canManageIades && !isIade) return;
-    
-    // Calculer le nombre de jours
-    const start = new Date(congeData.date_debut);
-    const end = new Date(congeData.date_fin);
-    const diffTime = Math.abs(end - start);
-    const nbJours = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-    
-    const data = {
-      ...congeData,
-      nb_jours: nbJours,
-      annee_cp: getAnneeCp(congeData.date_debut),
-      statut: canManageIades ? 'valide' : 'en_attente'
-    };
-    
-    if (congeData.id) {
-      const { error } = await supabase.from('iades_conges').update(data).eq('id', congeData.id);
-      if (!error) await loadData();
-      return error;
-    } else {
-      const { error } = await supabase.from('iades_conges').insert(data);
-      if (!error) await loadData();
-      return error;
-    }
-  };
-
-  const deleteConge = async (id) => {
-    if (!canManageIades) return;
-    askConfirm('Supprimer ce congé ?', async () => {
-      await supabase.from('iades_conges').delete().eq('id', id);
-      await loadData();
-      showToast('Congé supprimé', 'success');
-    });
-  };
-
-  const validerConge = async (id, statut) => {
-    if (!canManageIades) return;
-    await supabase.from('iades_conges').update({ 
-      statut, 
-      validated_at: new Date().toISOString(),
-      validated_by: currentUser?.id 
-    }).eq('id', id);
-    await loadData();
-  };
-
-  // --- Pointages ---
-  const savePointage = async (pointageData) => {
-    const dateKey = formatDateKey(pointageData.date);
-    
-    // Vérifier si un pointage existe déjà pour ce jour
-    const existing = iadesPointages.find(p => 
-      (p.iade_id === pointageData.iade_id || p.interimaire_id === pointageData.interimaire_id) && 
-      p.date === dateKey
-    );
-    
-    const data = {
-      ...pointageData,
-      date: dateKey,
-      updated_at: new Date().toISOString()
-    };
-    
-    if (existing) {
-      const { error } = await supabase.from('iades_pointages').update(data).eq('id', existing.id);
-      if (!error) await loadData();
-      return error;
-    } else {
-      const { error } = await supabase.from('iades_pointages').insert(data);
-      if (!error) await loadData();
-      return error;
-    }
-  };
-
-  const deletePointage = async (id) => {
-    await supabase.from('iades_pointages').delete().eq('id', id);
-    await loadData();
-  };
-
-  // --- Assignation IADE avec horaires ---
-  const assignIadeWithHoraires = async (date, iadeId, heureDebut, heureFin, plageId = null, isInterimaire = false) => {
-    if (!canEditIadePlanning) return;
-    const dateKey = formatDateKey(date);
-    const year = new Date(date).getFullYear();
-
-    const insertData = {
-      date: dateKey,
-      shift: 'bloc',
-      year,
-      iade_id: isInterimaire ? null : iadeId,
-      interimaire_id: isInterimaire ? iadeId : null,
-      heure_debut: heureDebut,
-      heure_fin: heureFin,
-      plage_id: plageId
-    };
-
-    const { error } = await supabase.from('schedule_iades').insert(insertData);
-    if (!error) await loadData();
-    return error;
-  };
-
-  // --- Calculs stats IADES V2 ---
-  const calculateIadesStatsV2 = (iadeId, anneeCp = null) => {
-    const currentAnneeCp = anneeCp || getAnneeCp(new Date());
-    const [startYear] = currentAnneeCp.split('-').map(Number);
-    const periodeStart = `${startYear}-06-01`;
-    const periodeEnd = `${startYear + 1}-05-31`;
-    
-    // Heures planifiées passées
-    let heuresPlanifieesPast = 0;
-    let heuresPlanifieesFuture = 0;
-    const today = formatDateKey(new Date());
-    
-    Object.entries(scheduleIades).forEach(([dateKey, shifts]) => {
-      if (dateKey < periodeStart || dateKey > periodeEnd) return;
-      
-      Object.values(shifts).forEach(entries => {
-        entries.forEach(entry => {
-          if (entry.id === iadeId && entry.heure_debut && entry.heure_fin) {
-            const [hd, md] = entry.heure_debut.split(':').map(Number);
-            const [hf, mf] = entry.heure_fin.split(':').map(Number);
-            const heures = (hf + mf/60) - (hd + md/60);
-            
-            if (dateKey <= today) {
-              heuresPlanifieesPast += heures;
-            } else {
-              heuresPlanifieesFuture += heures;
-            }
-          }
-        });
-      });
-    });
-    
-    // CP pris
-    const cpPris = iadesConges
-      .filter(c => c.iade_id === iadeId && c.annee_cp === currentAnneeCp && c.statut === 'valide' && c.type === 'cp')
-      .reduce((sum, c) => sum + (c.nb_jours || 0), 0);
-    
-    const iade = iades.find(i => i.id === iadeId);
-    const cpAnnuels = iade?.cp_annuels || 25;
-    
-    // Heures pointées
-    const heuresPointees = iadesPointages
-      .filter(p => p.iade_id === iadeId && p.date >= periodeStart && p.date <= periodeEnd)
-      .reduce((sum, p) => {
-        if (p.heure_entree && p.heure_sortie) {
-          const [he, me] = p.heure_entree.split(':').map(Number);
-          const [hs, ms] = p.heure_sortie.split(':').map(Number);
-          const heures = (hs + ms/60) - (he + me/60) - (p.pause_minutes || 0) / 60;
-          return sum + Math.max(0, heures);
-        }
-        return sum;
-      }, 0);
-    
-    return {
-      heuresPlanifieesPast: Math.round(heuresPlanifieesPast * 10) / 10,
-      heuresPlanifieesFuture: Math.round(heuresPlanifieesFuture * 10) / 10,
-      cpPris,
-      cpRestants: cpAnnuels - cpPris,
-      heuresPointees: Math.round(heuresPointees * 10) / 10,
-      heuresSup: Math.round((heuresPointees - heuresPlanifieesPast) * 10) / 10
-    };
   };
 
   // ============================================
@@ -2809,7 +2192,7 @@ const AnesthesistScheduler = () => {
       await supabase.from('support_emails').update({
         name: emailData.name, email: emailData.email, description: emailData.description,
         notify_replacements: emailData.notify_replacements, notify_planning_generation: emailData.notify_planning_generation,
-        notify_exchanges: emailData.notify_exchanges, email_enabled: emailData.email_enabled
+        email_enabled: emailData.email_enabled
       }).eq('id', emailData.id);
     } else {
       await supabase.from('support_emails').insert(emailData);
@@ -2963,22 +2346,9 @@ const AnesthesistScheduler = () => {
           </button>
         </header>
 
-        {/* Onglets */}
-        <div className="bg-white border-b px-4 md:px-8">
-          <div className="flex gap-4">
-            <button onClick={() => setCurrentView('planning')} className={`py-3 px-4 font-medium border-b-2 ${currentView === 'planning' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500'}`}>
-              <Calendar className="w-4 h-4 inline mr-2" />Anesthésistes
-            </button>
-            <button onClick={() => setCurrentView('iades-planning')} className={`py-3 px-4 font-medium border-b-2 ${currentView === 'iades-planning' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500'}`}>
-              <Users className="w-4 h-4 inline mr-2" />IADES
-            </button>
-          </div>
-        </div>
-
         <main className="p-4 md:p-8">
-          {/* PLANNING ANESTHÉSISTES */}
-          {currentView === 'planning' && (
-            <>
+          {/* PLANNING ANESTHÉSISTES (seule vue visiteur) */}
+          <>
               <div className="bg-white rounded-2xl border p-4 mb-6">
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
                   <div className="flex gap-2">
@@ -3113,8 +2483,6 @@ const AnesthesistScheduler = () => {
                   schedule={schedule}
                   remplacements={remplacements}
                   remplacants={remplacants}
-                  iades={iades}
-                  scheduleIades={scheduleIades}
                   isHoliday={isHoliday}
                   getHolidayName={getHolidayName}
                   theme={theme}
@@ -3162,73 +2530,7 @@ const AnesthesistScheduler = () => {
                   </div>
                 )}
               </div>
-            </>
-          )}
-
-          {/* PLANNING IADES */}
-          {currentView === 'iades-planning' && (
-            <>
-              <div className="flex items-center justify-center gap-4 mb-6">
-                <button aria-label="Période précédente" onClick={() => setCurrentWeekStart(d => { const n = new Date(d); n.setDate(n.getDate() - 7); return n; })} className="p-2 rounded-xl hover:bg-gray-100 bg-white border"><ChevronLeft className="w-5 h-5" /></button>
-                <span className="px-4 py-2 rounded-xl font-bold text-white" style={{ backgroundColor: '#059669' }}>S{getWeekNumber(currentWeekStart)} - {currentWeekStart.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
-                <button aria-label="Période suivante" onClick={() => setCurrentWeekStart(d => { const n = new Date(d); n.setDate(n.getDate() + 7); return n; })} className="p-2 rounded-xl hover:bg-gray-100 bg-white border"><ChevronRight className="w-5 h-5" /></button>
-                <button onClick={() => setCurrentWeekStart(getMonday(new Date()))} className="px-3 py-2 rounded-xl text-sm bg-white border">Aujourd'hui</button>
-              </div>
-
-              {/* Filtres IADES */}
-              <div className="bg-white rounded-2xl border p-4 mb-6">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-medium" style={{ color: theme.gray[600] }}>Filtrer :</span>
-                  {iades.filter(i => i.is_titulaire).map(iade => (
-                    <button key={iade.id} onClick={() => { const f = new Set(selectedIadesFilters); f.has(iade.id) ? f.delete(iade.id) : f.add(iade.id); setSelectedIadesFilters(f); }}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium border-2 ${selectedIadesFilters.has(iade.id) ? 'text-white' : ''}`}
-                      style={selectedIadesFilters.has(iade.id) ? { backgroundColor: iade.color, borderColor: iade.color } : { borderColor: theme.gray[200], color: theme.gray[400] }}>
-                      {iade.name.split(' ')[0]}
-                    </button>
-                  ))}
-                  <button onClick={() => setSelectedIadesFilters(new Set(iades.map(i => i.id)))} className="text-xs px-2 py-1 rounded-lg bg-gray-100">Tous</button>
-                  <button onClick={() => setSelectedIadesFilters(new Set())} className="text-xs px-2 py-1 rounded-lg bg-gray-100">Aucun</button>
-                </div>
-              </div>
-
-              {/* Tableau IADES */}
-              <div className="bg-white rounded-2xl border overflow-x-auto">
-                <div className="grid grid-cols-6 border-b min-w-[600px]" style={{ backgroundColor: '#059669' }}>
-                  <div className="p-3 text-white font-medium border-r border-white/20">IADE</div>
-                  {weekDays.slice(0, 5).map((d, i) => (
-                    <div key={i} className="p-3 text-center text-white border-r border-white/20 last:border-r-0">
-                      <p className="text-xs opacity-80">{d.toLocaleDateString('fr-FR', { weekday: 'short' })}</p>
-                      <p className="font-bold">{d.getDate()}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="min-w-[600px]">
-                  {iades.filter(i => i.is_titulaire && selectedIadesFilters.has(i.id)).map(iade => (
-                    <div key={iade.id} className="grid grid-cols-6 border-b last:border-b-0">
-                      <div className="p-3 border-r flex items-center gap-2 bg-gray-50">
-                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: iade.color }} />
-                        <span className="font-medium text-sm">{iade.name.split(' ')[0]}</span>
-                      </div>
-                      {weekDays.slice(0, 5).map((d, dayIndex) => {
-                        const dateKey = formatDateKey(d);
-                        const daySchedule = scheduleIades[dateKey] || {};
-                        const assignments = Object.values(daySchedule).flat().filter(a => a.id === iade.id);
-                        return (
-                          <div key={dayIndex} className="p-2 border-r last:border-r-0 min-h-[60px]">
-                            {assignments.map((a, idx) => (
-                              <div key={idx} className="text-xs px-2 py-1 rounded text-white mb-1" style={{ backgroundColor: iade.color }}>
-                                {a.heure_debut && a.heure_fin ? `${a.heure_debut}-${a.heure_fin}` : 'Journée'}
-                              </div>
-                            ))}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
+          </>
         </main>
 
         {/* Modal connexion */}
@@ -3269,12 +2571,12 @@ const AnesthesistScheduler = () => {
         <nav className="flex-1 p-4">
           {[
             { id: 'planning', icon: Calendar, label: 'Planning', show: true }, // Tout le monde
-            { id: 'stats', icon: BarChart3, label: 'Statistiques', show: !isIade }, // Pas les IADEs
+            { id: 'stats', icon: BarChart3, label: 'Statistiques', show: true }, // Tout le monde
             { id: 'incoherences', icon: AlertTriangle, label: 'Incohérences', show: canEditPlanning, badge: incoherenceCount }, // Admin seulement
-            { id: 'remplacants', icon: UserPlus, label: 'Remplaçants', show: !isIade && !isViewer }, // Admin et anesthésistes
+            { id: 'remplacants', icon: UserPlus, label: 'Remplaçants', show: !isViewer }, // Admin et anesthésistes
             { id: 'unavailabilities', icon: CalendarOff, label: 'Indisponibilités', show: canSetUnavailability }, // Admin et anesthésistes
-            { id: 'admin', icon: Shield, label: 'Administration', show: canManageAnesthesists || canManageIades }, // Admin ou Admin IADE
-            { id: 'settings', icon: Settings, label: 'Paramètres', show: canRequestSwap }, // Admin et anesthésistes
+            { id: 'admin', icon: Shield, label: 'Administration', show: canManageAnesthesists }, // Admin
+            { id: 'settings', icon: Settings, label: 'Paramètres', show: canAccessSettings }, // Admin et anesthésistes
           ].filter(item => item.show).map(item => (
             <button
               key={item.id}
@@ -3290,92 +2592,6 @@ const AnesthesistScheduler = () => {
               )}
             </button>
           ))}
-
-          {/* Section IADES avec sous-menu — visible uniquement pour les IADE et l'admin IADE */}
-          {(isIade || isIadeAdmin) && (
-          <div className="mt-3 pt-3 border-t border-white/20">
-            <button
-              onClick={() => setIadesMenuOpen(!iadesMenuOpen)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-1 transition-all ${
-                currentView.startsWith('iades') ? 'bg-white/20' : 'hover:bg-white/10 text-white/70'
-              }`}
-            >
-              <Stethoscope className="w-5 h-5" />
-              <span className="font-medium">IADES</span>
-              <ChevronRight className={`w-4 h-4 ml-auto transition-transform ${iadesMenuOpen ? 'rotate-90' : ''}`} />
-            </button>
-
-            {iadesMenuOpen && (
-              <div className="ml-4 space-y-1">
-                <button
-                  onClick={() => { setSidebarOpen(false); setCurrentView('iades-planning'); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-all ${
-                    currentView === 'iades-planning' ? 'bg-white/20' : 'hover:bg-white/10 text-white/70'
-                  }`}
-                >
-                  <Calendar className="w-4 h-4" />
-                  <span>Planning</span>
-                </button>
-                <button
-                  onClick={() => { setSidebarOpen(false); setCurrentView('iades-list'); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-all ${
-                    currentView === 'iades-list' ? 'bg-white/20' : 'hover:bg-white/10 text-white/70'
-                  }`}
-                >
-                  <Users className="w-4 h-4" />
-                  <span>Équipe</span>
-                </button>
-                <button
-                  onClick={() => { setSidebarOpen(false); setCurrentView('iades-interimaires'); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-all ${
-                    currentView === 'iades-interimaires' ? 'bg-white/20' : 'hover:bg-white/10 text-white/70'
-                  }`}
-                >
-                  <UserPlus className="w-4 h-4" />
-                  <span>Intérimaires</span>
-                </button>
-                <button
-                  onClick={() => { setSidebarOpen(false); setCurrentView('iades-pointage'); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-all ${
-                    currentView === 'iades-pointage' ? 'bg-white/20' : 'hover:bg-white/10 text-white/70'
-                  }`}
-                >
-                  <Clock className="w-4 h-4" />
-                  <span>Pointage</span>
-                </button>
-                <button
-                  onClick={() => { setSidebarOpen(false); setCurrentView('iades-conges'); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-all ${
-                    currentView === 'iades-conges' ? 'bg-white/20' : 'hover:bg-white/10 text-white/70'
-                  }`}
-                >
-                  <CalendarOff className="w-4 h-4" />
-                  <span>Congés</span>
-                </button>
-                <button
-                  onClick={() => { setSidebarOpen(false); setCurrentView('iades-stats'); }}
-                  className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-all ${
-                    currentView === 'iades-stats' ? 'bg-white/20' : 'hover:bg-white/10 text-white/70'
-                  }`}
-                >
-                  <BarChart3 className="w-4 h-4" />
-                  <span>Récap / Stats</span>
-                </button>
-                {canManageIades && (
-                  <button
-                    onClick={() => { setSidebarOpen(false); setCurrentView('iades-admin'); }}
-                    className={`w-full flex items-center gap-3 px-4 py-2 rounded-xl text-sm transition-all ${
-                      currentView === 'iades-admin' ? 'bg-white/20' : 'hover:bg-white/10 text-white/70'
-                    }`}
-                  >
-                    <Settings className="w-4 h-4" />
-                    <span>Paramètres</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-          )}
         </nav>
 
         <div className="p-4 border-t border-white/10">
@@ -3386,7 +2602,7 @@ const AnesthesistScheduler = () => {
             <div className="flex-1 min-w-0">
               <p className="font-medium text-sm truncate">{currentUser?.name || 'Utilisateur'}</p>
               <p className="text-xs text-white/60">
-                {isAdmin ? 'Admin' : isViewer ? 'Consultation' : isIade ? 'IADE' : 'Utilisateur'}
+                {isAdmin ? 'Admin' : isViewer ? 'Consultation' : 'Utilisateur'}
               </p>
             </div>
           </div>
@@ -3408,29 +2624,12 @@ const AnesthesistScheduler = () => {
             {currentView === 'stats' && 'Statistiques'}
             {currentView === 'incoherences' && 'Détection des incohérences'}
             {currentView === 'remplacants' && 'Liste des remplaçants'}
-            {currentView === 'iades-planning' && 'Planning IADES'}
-            {currentView === 'iades-list' && 'Équipe IADES'}
-            {currentView === 'iades-interimaires' && 'IADES Intérimaires'}
-            {currentView === 'iades-pointage' && 'Pointage IADES'}
-            {currentView === 'iades-conges' && 'Congés IADES'}
-            {currentView === 'iades-stats' && 'Récapitulatif IADES'}
-            {currentView === 'iades-admin' && 'Paramètres IADES'}
-            {currentView === 'iades-heures' && 'Saisie des heures IADES'}
-            {currentView === 'exchange' && 'Bourse aux échanges'}
             {currentView === 'unavailabilities' && 'Mes indisponibilités'}
             {currentView === 'admin' && 'Administration'}
             {currentView === 'settings' && 'Paramètres'}
           </h1>
           </div>
           <div className="flex items-center gap-3">
-            {!isViewer && (
-              <button onClick={() => setShowNotifications(true)} className="relative p-2 rounded-xl hover:bg-gray-100">
-                <Bell className="w-6 h-6" style={{ color: theme.gray[600] }} />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">{unreadCount}</span>
-                )}
-              </button>
-            )}
             <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-gray-100" style={{ color: theme.gray[600] }}>
               <LogOut className="w-5 h-5" /><span>Déconnexion</span>
             </button>
@@ -3447,7 +2646,7 @@ const AnesthesistScheduler = () => {
                 <p style={{ color: theme.gray[500] }}>{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                 <div className="bg-white rounded-2xl border border-gray-200 p-6">
                   <h3 className="font-bold mb-4" style={{ color: theme.gray[800] }}>Mes prochains postes</h3>
                   {Object.entries(schedule)
@@ -3472,26 +2671,7 @@ const AnesthesistScheduler = () => {
                 </div>
 
                 <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                  <h3 className="font-bold mb-4" style={{ color: theme.gray[800] }}>Demandes reçues</h3>
-                  {swapRequests.filter(r => r.status === 'pending' && r.target_id === currentUser?.id).length === 0 ? (
-                    <p className="text-sm" style={{ color: theme.gray[500] }}>Aucune demande en attente</p>
-                  ) : (
-                    swapRequests.filter(r => r.status === 'pending' && r.target_id === currentUser?.id).slice(0, 3).map(req => (
-                      <div key={req.id} className="p-3 rounded-xl mb-2" style={{ backgroundColor: theme.gray[50] }}>
-                        <p className="font-medium text-sm">{anesthesists.find(a => a.id === req.requester_id)?.name}</p>
-                        <p className="text-xs" style={{ color: theme.gray[500] }}>
-                          {new Date(req.date_start).toLocaleDateString('fr-FR')} → {new Date(req.date_end).toLocaleDateString('fr-FR')}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                <div className="bg-white rounded-2xl border border-gray-200 p-6">
                   <h3 className="font-bold mb-4" style={{ color: theme.gray[800] }}>Actions rapides</h3>
-                  <button onClick={() => setShowSwapModal(true)} className="w-full mb-2 px-4 py-3 rounded-xl text-white font-medium flex items-center justify-center gap-2" style={{ backgroundColor: theme.accent }}>
-                    <ArrowLeftRight className="w-4 h-4" /> Demander un échange
-                  </button>
                   <button onClick={() => setCurrentView('unavailabilities')} className="w-full px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2 border border-gray-200">
                     <CalendarOff className="w-4 h-4" /> Déclarer une absence
                   </button>
@@ -3699,27 +2879,6 @@ const AnesthesistScheduler = () => {
                             </div>
                           ))}
 
-                          {/* Affichage des IADES si activé */}
-                          {showIadesInPlanning && !isWE && !isHol && (
-                            <div className="mt-2 pt-2 border-t border-dashed" style={{ borderColor: theme.gray[300] }}>
-                              <div className="flex items-center gap-1 mb-1">
-                                <Stethoscope className="w-3 h-3" style={{ color: '#059669' }} />
-                                <span className="text-xs font-medium" style={{ color: '#059669' }}>IADES</span>
-                              </div>
-                              {getAssignedIades(d, 'bloc').map(iade => (
-                                <div
-                                  key={iade.id}
-                                  className="text-xs px-2 py-1 rounded-lg text-white mb-1"
-                                  style={{ backgroundColor: iade.color }}
-                                >
-                                  {iade.name}
-                                </div>
-                              ))}
-                              {getAssignedIades(d, 'bloc').length === 0 && (
-                                <span className="text-xs italic" style={{ color: theme.gray[400] }}>-</span>
-                              )}
-                            </div>
-                          )}
                         </div>
                       );
                     })}
@@ -3795,8 +2954,6 @@ const AnesthesistScheduler = () => {
                   schedule={schedule}
                   remplacements={remplacements}
                   remplacants={remplacants}
-                  iades={iades}
-                  scheduleIades={scheduleIades}
                   isHoliday={isHoliday}
                   getHolidayName={getHolidayName}
                   theme={theme}
@@ -3855,21 +3012,6 @@ const AnesthesistScheduler = () => {
                   </button>
                   <button onClick={() => setSelectedFilters(new Set([...anesthesists.filter(a => isActif(a)).map(a => a.id), 'remplacants']))} className="text-xs px-3 py-1 rounded-lg" style={{ backgroundColor: theme.gray[100] }}>Tous</button>
                   <button onClick={() => setSelectedFilters(new Set())} className="text-xs px-3 py-1 rounded-lg" style={{ backgroundColor: theme.gray[100] }}>Aucun</button>
-
-                  {/* Séparateur et toggle IADES */}
-                  <div className="border-l border-gray-300 h-6 mx-2"></div>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={showIadesInPlanning}
-                      onChange={(e) => setShowIadesInPlanning(e.target.checked)}
-                      className="w-4 h-4 rounded"
-                    />
-                    <span className="text-sm font-medium" style={{ color: theme.gray[600] }}>
-                      <Stethoscope className="w-4 h-4 inline mr-1" />
-                      Afficher IADES
-                    </span>
-                  </label>
                 </div>
               </div>
               )}
@@ -4363,44 +3505,6 @@ const AnesthesistScheduler = () => {
             </div>
           )}
 
-          {/* BOURSE AUX ÉCHANGES */}
-          {currentView === 'exchange' && !isViewer && (
-            <div>
-              <div className="flex justify-between mb-6">
-                <p style={{ color: theme.gray[500] }}>Proposez ou prenez des gardes</p>
-                <button onClick={() => setShowSwapModal(true)} className="px-4 py-2 text-white rounded-xl font-medium flex items-center gap-2" style={{ backgroundColor: theme.primary }}>
-                  <Plus className="w-4 h-4" /> Publier
-                </button>
-              </div>
-              <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                {exchangeBoard.filter(e => e.status === 'open').length === 0 ? (
-                  <p style={{ color: theme.gray[500] }}>Aucune annonce</p>
-                ) : (
-                  exchangeBoard.filter(e => e.status === 'open').map(post => {
-                    const poster = anesthesists.find(a => a.id === post.anesthesist_id);
-                    return (
-                      <div key={post.id} className="p-4 rounded-xl border border-gray-200 mb-3 flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm" style={{ backgroundColor: poster?.color }}>{poster?.name?.split(' ').map(n => n[0]).join('')}</div>
-                          <div>
-                            <p className="font-medium">{poster?.name}</p>
-                            <p className="text-sm" style={{ color: theme.gray[500] }}>Cherche à échanger le {new Date(post.date_to_exchange).toLocaleDateString('fr-FR')}</p>
-                          </div>
-                        </div>
-                        {post.anesthesist_id !== currentUser?.id && (
-                          <button onClick={() => takeFromExchangeBoard(post.id)} className="px-4 py-2 rounded-xl text-white text-sm" style={{ backgroundColor: theme.success }}>Je prends</button>
-                        )}
-                        {post.anesthesist_id === currentUser?.id && (
-                          <button onClick={() => closeExchangePost(post.id)} className="px-4 py-2 rounded-xl border text-sm">Fermer</button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-
           {/* INDISPONIBILITÉS */}
           {currentView === 'unavailabilities' && !isViewer && (
             <div>
@@ -4535,7 +3639,7 @@ const AnesthesistScheduler = () => {
           )}
 
           {/* ADMIN */}
-          {currentView === 'admin' && (canManageAnesthesists || canManageIades) && (
+          {currentView === 'admin' && canManageAnesthesists && (
             <div>
               {/* Lien public de consultation du planning */}
               <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6">
@@ -4544,7 +3648,7 @@ const AnesthesistScheduler = () => {
                   <h3 className="font-bold">Lien public de consultation du planning</h3>
                 </div>
                 <p className="text-sm mb-4" style={{ color: theme.gray[600] }}>
-                  À partager avec le secrétariat, la direction ou les IADEs pour consulter le planning sans avoir besoin d'un compte. La vue <strong>Récap</strong> offre un aperçu synthétique sur plusieurs mois.
+                  À partager avec le secrétariat ou la direction pour consulter le planning sans avoir besoin d'un compte. La vue <strong>Récap</strong> offre un aperçu synthétique sur plusieurs mois.
                 </p>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   <input
@@ -4586,7 +3690,7 @@ const AnesthesistScheduler = () => {
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="font-bold">Gestion des médecins</h3>
                     <button
-                      onClick={() => setEditingAnesth({ name: '', email: '', phone: '', role: 'user', etp: 0.5, is_iade_admin: false })}
+                      onClick={() => setEditingAnesth({ name: '', email: '', phone: '', role: 'user', etp: 0.5 })}
                       className="px-4 py-2 text-white rounded-xl font-medium flex items-center gap-2"
                       style={{ backgroundColor: theme.primary }}
                     >
@@ -4602,7 +3706,6 @@ const AnesthesistScheduler = () => {
                           <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Email</th>
                           <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Téléphone</th>
                           <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Rôle</th>
-                          <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Admin IADE</th>
                           <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>ETP</th>
                           <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>
                         </tr>
@@ -4624,11 +3727,6 @@ const AnesthesistScheduler = () => {
                                 'bg-blue-100 text-blue-700'
                               }`}>
                                 {a.role === 'admin' ? 'Admin' : 'Utilisateur'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <span className={`px-2 py-1 rounded text-xs ${a.is_iade_admin ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                                {a.is_iade_admin ? '✓ Oui' : 'Non'}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-sm">{`${Math.round((a.etp || 0.5) * 100)}%`}</td>
@@ -4746,76 +3844,6 @@ const AnesthesistScheduler = () => {
                 </div>
               )}
 
-              {/* Section gestion des IADEs - Visible pour Admin global et Admin IADE */}
-              {canManageIades && (
-                <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h3 className="font-bold">Gestion des IADEs</h3>
-                      <p className="text-sm" style={{ color: theme.gray[500] }}>Gérer l'accès des IADEs à l'outil</p>
-                    </div>
-                    <button
-                      onClick={() => setEditingIade({ name: '', email: '', phone: '', is_titulaire: true, actif: true, role: 'iade' })}
-                      className="px-4 py-2 text-white rounded-xl font-medium flex items-center gap-2"
-                      style={{ backgroundColor: '#059669' }}
-                    >
-                      <UserPlus className="w-4 h-4" /> Ajouter IADE
-                    </button>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead>
-                        <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                          <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Nom</th>
-                          <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Email</th>
-                          <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Téléphone</th>
-                          <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Titulaire</th>
-                          <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Actif</th>
-                          <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {iades.map(iade => (
-                          <tr key={iade.id} className="border-b hover:bg-gray-50">
-                            <td className="px-4 py-3 font-medium">{iade.name}</td>
-                            <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{iade.email || '-'}</td>
-                            <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{iade.phone || '-'}</td>
-                            <td className="px-4 py-3 text-center">
-                              <span className={`px-2 py-1 rounded text-xs ${iade.is_titulaire ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                                {iade.is_titulaire ? 'Oui' : 'Non'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              <span className={`px-2 py-1 rounded text-xs ${iade.actif ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}`}>
-                                {iade.actif ? 'Actif' : 'Inactif'}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <div className="flex justify-end gap-2">
-                                <button
-                                  onClick={() => setEditingIade(iade)}
-                                  className="p-2 rounded-xl hover:bg-blue-50"
-                                  style={{ color: theme.accent }}
-                                >
-                                  <Edit2 className="w-4 h-4" />
-                                </button>
-                                <button
-                                  onClick={() => deleteIade(iade.id)}
-                                  className="p-2 rounded-xl hover:bg-red-50"
-                                  style={{ color: theme.danger }}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
 
               <div className="bg-white rounded-2xl border border-gray-200 p-6">
                 <h3 className="font-bold mb-4">Jours fériés {new Date().getFullYear()} / {new Date().getFullYear() + 1}</h3>
@@ -4873,898 +3901,6 @@ const AnesthesistScheduler = () => {
                 >
                   Changer mon mot de passe
                 </button>
-              </div>
-            </div>
-          )}
-
-          {/* ============================================ */}
-          {/* VUES IADES */}
-          {/* ============================================ */}
-
-          {/* PLANNING IADES */}
-          {currentView === 'iades-planning' && (
-            <div className="w-full">
-              {/* Navigation semaine */}
-              <div className="flex items-center justify-center gap-4 mb-6">
-                <button onClick={() => setCurrentWeekStart(d => { const n = new Date(d); n.setDate(n.getDate() - 7); return n; })} className="p-2 rounded-xl hover:bg-gray-100">
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button onClick={() => setCurrentWeekStart(getMonday(new Date()))} className="px-4 py-2 rounded-xl hover:bg-gray-100 text-sm">Aujourd'hui</button>
-                <div className="flex items-center gap-3 min-w-[280px] justify-center">
-                  <span className="text-sm" style={{ color: theme.gray[500] }}>Semaine {getWeekNumber(currentWeekStart)}</span>
-                  <span className="px-4 py-2 rounded-xl font-bold text-lg text-white" style={{ backgroundColor: '#059669' }}>
-                    {currentWeekStart.toLocaleDateString('fr-FR', { month: 'long' }).toUpperCase()} {currentWeekStart.getFullYear()}
-                  </span>
-                </div>
-                <button onClick={() => setCurrentWeekStart(d => { const n = new Date(d); n.setDate(d.getDate() + 7); return n; })} className="p-2 rounded-xl hover:bg-gray-100">
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Filtres IADES */}
-              <div className="mb-4 flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-medium" style={{ color: theme.gray[600] }}>Filtrer :</span>
-                {iades.filter(i => i.actif).map(iade => (
-                  <button
-                    key={iade.id}
-                    onClick={() => {
-                      const f = new Set(selectedIadesFilters);
-                      if (f.has(iade.id)) f.delete(iade.id);
-                      else f.add(iade.id);
-                      setSelectedIadesFilters(f);
-                    }}
-                    className={`px-3 py-1.5 rounded-full text-sm font-medium border-2 transition-all ${selectedIadesFilters.has(iade.id) ? 'text-white' : ''}`}
-                    style={selectedIadesFilters.has(iade.id) ? { backgroundColor: iade.color, borderColor: iade.color } : { borderColor: theme.gray[200], color: theme.gray[400] }}
-                  >
-                    {iade.name}
-                  </button>
-                ))}
-                {iadesInterimaires.filter(i => i.actif).length > 0 && (
-                  <span className="text-xs px-2 py-1 rounded bg-orange-100 text-orange-700">+ {iadesInterimaires.filter(i => i.actif).length} intérim.</span>
-                )}
-                <button onClick={() => setSelectedIadesFilters(new Set(iades.map(i => i.id)))} className="text-xs px-3 py-1 rounded-lg" style={{ backgroundColor: theme.gray[100] }}>Tous</button>
-                <button onClick={() => setSelectedIadesFilters(new Set())} className="text-xs px-3 py-1 rounded-lg" style={{ backgroundColor: theme.gray[100] }}>Aucun</button>
-              </div>
-
-              {/* Grille planning IADES - Journées de bloc */}
-              <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden w-full">
-                <div className="grid grid-cols-7 border-b" style={{ backgroundColor: theme.gray[50] }}>
-                  {['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map((day, i) => {
-                    const d = new Date(currentWeekStart);
-                    d.setDate(d.getDate() + i);
-                    const isToday = formatDateKey(d) === formatDateKey(new Date());
-                    return (
-                      <div key={i} className={`p-4 text-center border-r last:border-r-0 ${isToday ? 'bg-blue-50' : ''}`}>
-                        <div className="text-xs uppercase tracking-wider mb-1" style={{ color: theme.gray[500] }}>{day}</div>
-                        <div className={`text-2xl font-bold ${isToday ? 'text-blue-600' : ''}`} style={{ color: isToday ? undefined : theme.gray[800] }}>{d.getDate()}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Une seule ligne pour les journées bloc */}
-                <div className="grid grid-cols-7">
-                  {[0, 1, 2, 3, 4, 5, 6].map(i => {
-                    const d = new Date(currentWeekStart);
-                    d.setDate(d.getDate() + i);
-                    const assigned = getAssignedIades(d, 'bloc');
-                    const isWE = isWeekend(d);
-                    const isHol = isHoliday(d);
-                    const isClosed = isWE || isHol; // Bloc fermé WE et fériés
-
-                    return (
-                      <div key={i} className="p-3 border-r last:border-r-0 min-h-[180px]" style={{ backgroundColor: isClosed ? theme.gray[100] : 'white' }}>
-                        {isClosed ? (
-                          <div className="flex flex-col items-center justify-center h-full text-center">
-                            <span className="text-2xl mb-2">🚫</span>
-                            <span className="text-xs font-medium" style={{ color: theme.gray[400] }}>
-                              {isHol ? 'Férié' : 'Week-end'}
-                            </span>
-                            <span className="text-xs" style={{ color: theme.gray[400] }}>Bloc fermé</span>
-                          </div>
-                        ) : (
-                          <>
-                            <div className="text-xs font-medium mb-3" style={{ color: theme.gray[500] }}>
-                              🏥 Bloc
-                            </div>
-                            <div className="space-y-2">
-                              {assigned.map(iade => (
-                                <div key={iade.id} className="group relative">
-                                  <div className="flex items-center gap-1">
-                                    <div className="px-2 py-1.5 rounded-lg text-sm text-white truncate flex-1 font-medium" style={{ backgroundColor: iade.color }}>
-                                      <div className="flex items-center justify-between">
-                                        <span className="truncate">{iade.isRemplacant ? '🔄 ' : ''}{iade.name}</span>
-                                        {canEditIadePlanning && (
-                                          <button onClick={() => removeIadeAssignment(iade.scheduleId)} className="opacity-0 group-hover:opacity-100 ml-1 p-0.5 rounded hover:bg-white/20">
-                                            <X className="w-3 h-3" />
-                                          </button>
-                                        )}
-                                      </div>
-                                      {iade.heure_debut && iade.heure_fin && (
-                                        <div className="text-xs mt-0.5 opacity-90">
-                                          🕐 {iade.heure_debut?.slice(0,5)} - {iade.heure_fin?.slice(0,5)}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              ))}
-                              {canEditIadePlanning && (
-                                <button
-                                  onClick={() => setShowPlanningModal({ date: d, assigned })}
-                                  className="w-full text-sm p-2 border-2 border-dashed rounded-lg mt-2 flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors"
-                                  style={{ borderColor: theme.gray[300], color: theme.gray[500] }}
-                                >
-                                  <Plus className="w-4 h-4" />
-                                  Ajouter IADE
-                                </button>
-                              )}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* LISTE IADES */}
-          {currentView === 'iades-list' && (
-            <div className="w-full">
-              {/* TITULAIRES */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6 w-full">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#059669' }}>
-                      <Users className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold" style={{ color: theme.gray[800] }}>IADES Titulaires</h3>
-                      <p className="text-sm" style={{ color: theme.gray[500] }}>Équipe permanente</p>
-                    </div>
-                  </div>
-                  {canManageIades && (
-                    <button
-                      onClick={() => setEditingIade({ is_titulaire: true, actif: true })}
-                      className="flex items-center gap-2 px-4 py-2 text-white rounded-xl"
-                      style={{ backgroundColor: theme.accent }}
-                    >
-                      <Plus className="w-4 h-4" />
-                      Ajouter
-                    </button>
-                  )}
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Nom</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Téléphone</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Email</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Actif</th>
-                        {canManageIades && <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {iades.filter(i => i.is_titulaire).map(iade => (
-                        <tr key={iade.id} className="border-b hover:bg-gray-50">
-                          <td className="px-4 py-3 font-medium">{iade.name}</td>
-                          <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{iade.phone || '-'}</td>
-                          <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{iade.email || '-'}</td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`px-2 py-1 rounded text-xs ${iade.actif ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                              {iade.actif ? 'Oui' : 'Non'}
-                            </span>
-                          </td>
-                          {canManageIades && (
-                            <td className="px-4 py-3 text-right">
-                              <button onClick={() => setEditingIade(iade)} className="p-1.5 rounded hover:bg-gray-100 mr-1">
-                                <Edit2 className="w-4 h-4" style={{ color: theme.gray[500] }} />
-                              </button>
-                              <button onClick={() => deleteIade(iade.id)} className="p-1.5 rounded hover:bg-red-100">
-                                <Trash2 className="w-4 h-4" style={{ color: theme.danger }} />
-                              </button>
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                      {iades.filter(i => i.is_titulaire).length === 0 && (
-                        <tr><td colSpan={5} className="px-4 py-8 text-center text-sm" style={{ color: theme.gray[500] }}>Aucun IADE titulaire</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* REMPLAÇANTS IADES */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: theme.gray[500] }}>
-                      <UserPlus className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold" style={{ color: theme.gray[800] }}>IADES Remplaçants</h3>
-                      <p className="text-sm" style={{ color: theme.gray[500] }}>Personnel de remplacement</p>
-                    </div>
-                  </div>
-                  {canManageIades && (
-                    <button
-                      onClick={() => setEditingIade({ is_titulaire: false, actif: true })}
-                      className="flex items-center gap-2 px-4 py-2 text-white rounded-xl"
-                      style={{ backgroundColor: theme.gray[600] }}
-                    >
-                      <Plus className="w-4 h-4" />
-                      Ajouter
-                    </button>
-                  )}
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Nom</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Téléphone</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Email</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Actif</th>
-                        {canManageIades && <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {iades.filter(i => !i.is_titulaire).map(iade => (
-                        <tr key={iade.id} className="border-b hover:bg-gray-50">
-                          <td className="px-4 py-3 font-medium">{iade.name}</td>
-                          <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{iade.phone || '-'}</td>
-                          <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{iade.email || '-'}</td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`px-2 py-1 rounded text-xs ${iade.actif ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                              {iade.actif ? 'Oui' : 'Non'}
-                            </span>
-                          </td>
-                          {canManageIades && (
-                            <td className="px-4 py-3 text-right">
-                              <button onClick={() => setEditingIade(iade)} className="p-1.5 rounded hover:bg-gray-100 mr-1">
-                                <Edit2 className="w-4 h-4" style={{ color: theme.gray[500] }} />
-                              </button>
-                              <button onClick={() => deleteIade(iade.id)} className="p-1.5 rounded hover:bg-red-100">
-                                <Trash2 className="w-4 h-4" style={{ color: theme.danger }} />
-                              </button>
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                      {iades.filter(i => !i.is_titulaire).length === 0 && (
-                        <tr><td colSpan={5} className="px-4 py-8 text-center text-sm" style={{ color: theme.gray[500] }}>Aucun IADE remplaçant</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* SAISIE HEURES IADES */}
-          {currentView === 'iades-heures' && (
-            <div className="w-full">
-              <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6 w-full">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: theme.accent }}>
-                    <Clock className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold" style={{ color: theme.gray[800] }}>Saisie des heures</h3>
-                    <p className="text-sm" style={{ color: theme.gray[500] }}>
-                      {isIade ? 'Enregistrez vos heures de travail' : 'Heures déclarées par les IADES'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Formulaire de saisie */}
-                {(isIade || isAdmin) && (
-                  <form onSubmit={async (e) => {
-                    e.preventDefault();
-                    const form = e.target;
-                    const iadeId = isIade ? currentIade.id : parseInt(form.iade_id.value);
-                    const date = form.date.value;
-                    const heures = parseFloat(form.heures.value);
-                    const commentaire = form.commentaire.value;
-
-                    if (iadeId && date && heures) {
-                      await saveIadeHeures(iadeId, date, heures, commentaire);
-                      form.reset();
-                    }
-                  }} className="bg-gray-50 rounded-xl p-4 mb-6">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                      {!isIade && (
-                        <div>
-                          <label className="block text-sm font-medium mb-1">IADE</label>
-                          <select name="iade_id" required className="w-full px-3 py-2 border rounded-lg" style={{ borderColor: theme.gray[300] }}>
-                            <option value="">Sélectionner...</option>
-                            {iades.filter(i => i.actif).map(iade => (
-                              <option key={iade.id} value={iade.id}>{iade.name}</option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                      <div>
-                        <label className="block text-sm font-medium mb-1">Date</label>
-                        <input type="date" name="date" required className="w-full px-3 py-2 border rounded-lg" style={{ borderColor: theme.gray[300] }} />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium mb-1">Heures</label>
-                        <input type="number" name="heures" step="0.5" min="0" max="24" required placeholder="Ex: 8.5" className="w-full px-3 py-2 border rounded-lg" style={{ borderColor: theme.gray[300] }} />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium mb-1">Commentaire</label>
-                        <input type="text" name="commentaire" placeholder="Optionnel..." className="w-full px-3 py-2 border rounded-lg" style={{ borderColor: theme.gray[300] }} />
-                      </div>
-                    </div>
-                    <button type="submit" className="mt-4 px-4 py-2 text-white rounded-lg font-medium" style={{ backgroundColor: theme.accent }}>
-                      Enregistrer
-                    </button>
-                  </form>
-                )}
-
-                {/* Liste des heures saisies */}
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Date</th>
-                        {!isIade && <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>IADE</th>}
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Heures</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Commentaire</th>
-                        {(isAdmin || isIade) && <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {iadesHeures
-                        .filter(h => isIade ? h.iade_id === currentIade?.id : true)
-                        .sort((a, b) => b.date.localeCompare(a.date))
-                        .slice(0, 50)
-                        .map(h => {
-                          const iade = iades.find(i => i.id === h.iade_id);
-                          return (
-                            <tr key={h.id} className="border-b hover:bg-gray-50">
-                              <td className="px-4 py-3 font-medium">{new Date(h.date).toLocaleDateString('fr-FR')}</td>
-                              {!isIade && <td className="px-4 py-3 text-sm">{iade?.name || '?'}</td>}
-                              <td className="px-4 py-3 text-center font-bold">{h.heures}h</td>
-                              <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{h.commentaire || '-'}</td>
-                              {(isAdmin || (isIade && h.iade_id === currentIade?.id)) && (
-                                <td className="px-4 py-3 text-right">
-                                  <button onClick={() => deleteIadeHeures(h.id)} className="p-1.5 rounded hover:bg-red-100">
-                                    <Trash2 className="w-4 h-4" style={{ color: theme.danger }} />
-                                  </button>
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                      {iadesHeures.filter(h => isIade ? h.iade_id === currentIade?.id : true).length === 0 && (
-                        <tr><td colSpan={isIade ? 4 : 5} className="px-4 py-8 text-center text-sm" style={{ color: theme.gray[500] }}>Aucune heure enregistrée</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* STATS IADES */}
-          {currentView === 'iades-stats' && (
-            <div className="w-full">
-              {/* Filtres de période */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 mb-6 w-full">
-                <div className="flex items-center gap-4 flex-wrap">
-                  <span className="text-sm font-medium" style={{ color: theme.gray[600] }}>Période :</span>
-                  <input
-                    type="date"
-                    value={iadesStatsPeriod.start}
-                    onChange={(e) => setIadesStatsPeriod(p => ({ ...p, start: e.target.value }))}
-                    className="px-3 py-1.5 border rounded-lg text-sm"
-                    style={{ borderColor: theme.gray[300] }}
-                  />
-                  <span style={{ color: theme.gray[400] }}>→</span>
-                  <input
-                    type="date"
-                    value={iadesStatsPeriod.end}
-                    onChange={(e) => setIadesStatsPeriod(p => ({ ...p, end: e.target.value }))}
-                    className="px-3 py-1.5 border rounded-lg text-sm"
-                    style={{ borderColor: theme.gray[300] }}
-                  />
-                  {(iadesStatsPeriod.start || iadesStatsPeriod.end) && (
-                    <button
-                      onClick={() => setIadesStatsPeriod({ start: '', end: '' })}
-                      className="text-xs px-3 py-1.5 rounded-lg"
-                      style={{ backgroundColor: theme.gray[100], color: theme.gray[600] }}
-                    >
-                      Réinitialiser
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Tableau stats */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#059669' }}>
-                    <BarChart3 className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold" style={{ color: theme.gray[800] }}>Statistiques IADES</h3>
-                    <p className="text-sm" style={{ color: theme.gray[500] }}>Récapitulatif des journées travaillées</p>
-                  </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Nom</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Type</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Jours travaillés</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Statut</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {calculateIadesStats(iadesStatsPeriod.start || null, iadesStatsPeriod.end || null).map(stat => (
-                        <tr key={stat.id} className="border-b hover:bg-gray-50">
-                          <td className="px-4 py-3 font-medium">{stat.name}</td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`px-2 py-1 rounded text-xs ${stat.is_titulaire ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-                              {stat.is_titulaire ? 'Titulaire' : 'Remplaçant'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-center text-lg font-bold">{stat.total}</td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`px-2 py-1 rounded text-xs ${stat.total > 20 ? 'bg-red-100 text-red-700' : stat.total > 15 ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700'}`}>
-                              {stat.total > 20 ? '⚠️ Alerte' : stat.total > 15 ? '⚡ Attention' : '✅ OK'}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                      {iades.length === 0 && (
-                        <tr><td colSpan={4} className="px-4 py-8 text-center text-sm" style={{ color: theme.gray[500] }}>Aucun IADE enregistré</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* VUE INTÉRIMAIRES IADES */}
-          {currentView === 'iades-interimaires' && (
-            <div className="w-full">
-              <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: theme.warning }}>
-                      <UserPlus className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold" style={{ color: theme.gray[800] }}>IADES Intérimaires</h3>
-                      <p className="text-sm" style={{ color: theme.gray[500] }}>Personnel intérimaire pour missions ponctuelles</p>
-                    </div>
-                  </div>
-                  {canManageIades && (
-                    <button
-                      onClick={() => setEditingInterimaire({ actif: true })}
-                      className="flex items-center gap-2 px-4 py-2 text-white rounded-xl"
-                      style={{ backgroundColor: theme.accent }}
-                    >
-                      <Plus className="w-4 h-4" />
-                      Ajouter
-                    </button>
-                  )}
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Nom</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Agence</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Téléphone</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Email</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Actif</th>
-                        {canManageIades && <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {iadesInterimaires.map(inter => (
-                        <tr key={inter.id} className="border-b hover:bg-gray-50">
-                          <td className="px-4 py-3 font-medium">{inter.name}</td>
-                          <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{inter.agence || '-'}</td>
-                          <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{inter.phone || '-'}</td>
-                          <td className="px-4 py-3 text-sm" style={{ color: theme.gray[600] }}>{inter.email || '-'}</td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`px-2 py-1 rounded text-xs ${inter.actif ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                              {inter.actif ? 'Oui' : 'Non'}
-                            </span>
-                          </td>
-                          {canManageIades && (
-                            <td className="px-4 py-3 text-right">
-                              <button onClick={() => setEditingInterimaire(inter)} className="p-1.5 rounded hover:bg-gray-100 mr-1">
-                                <Edit2 className="w-4 h-4" style={{ color: theme.gray[500] }} />
-                              </button>
-                              <button onClick={() => deleteInterimaire(inter.id)} className="p-1.5 rounded hover:bg-red-100">
-                                <Trash2 className="w-4 h-4" style={{ color: theme.danger }} />
-                              </button>
-                            </td>
-                          )}
-                        </tr>
-                      ))}
-                      {iadesInterimaires.length === 0 && (
-                        <tr><td colSpan={6} className="px-4 py-8 text-center text-sm" style={{ color: theme.gray[500] }}>Aucun intérimaire enregistré</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* VUE POINTAGE IADES */}
-          {currentView === 'iades-pointage' && (
-            <div className="w-full">
-              <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: theme.accent }}>
-                    <Clock className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold" style={{ color: theme.gray[800] }}>Pointage du jour</h3>
-                    <p className="text-sm" style={{ color: theme.gray[500] }}>Enregistrez vos horaires d'entrée et de sortie</p>
-                  </div>
-                </div>
-
-                {/* Formulaire de pointage */}
-                <form onSubmit={async (e) => {
-                  e.preventDefault();
-                  const form = e.target;
-                  const iadeId = isIade ? currentIade?.id : parseInt(form.iade_id.value);
-                  if (!iadeId) return showToast('Sélectionnez un IADE', 'error');
-                  
-                  await savePointage({
-                    iade_id: iadeId,
-                    date: form.date.value,
-                    heure_entree: form.heure_entree.value || null,
-                    heure_sortie: form.heure_sortie.value || null,
-                    pause_minutes: parseInt(form.pause_minutes.value) || 0,
-                    commentaire: form.commentaire.value
-                  });
-                  form.reset();
-                }} className="grid grid-cols-1 md:grid-cols-6 gap-4">
-                  {!isIade && (
-                    <div>
-                      <label className="block text-sm font-medium mb-1">IADE</label>
-                      <select name="iade_id" className="w-full px-3 py-2 border rounded-xl" required>
-                        <option value="">Sélectionner</option>
-                        {iades.filter(i => i.actif).map(i => (
-                          <option key={i.id} value={i.id}>{i.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Date</label>
-                    <input type="date" name="date" defaultValue={formatDateKey(new Date())} className="w-full px-3 py-2 border rounded-xl" required />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Entrée</label>
-                    <input type="time" name="heure_entree" className="w-full px-3 py-2 border rounded-xl" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Sortie</label>
-                    <input type="time" name="heure_sortie" className="w-full px-3 py-2 border rounded-xl" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Pause (min)</label>
-                    <input type="number" name="pause_minutes" defaultValue="0" min="0" className="w-full px-3 py-2 border rounded-xl" />
-                  </div>
-                  <div className="flex items-end">
-                    <button type="submit" className="w-full px-4 py-2 text-white rounded-xl" style={{ backgroundColor: theme.primary }}>
-                      Enregistrer
-                    </button>
-                  </div>
-                  <div className="md:col-span-6">
-                    <label className="block text-sm font-medium mb-1">Commentaire</label>
-                    <input type="text" name="commentaire" placeholder="Optionnel" className="w-full px-3 py-2 border rounded-xl" />
-                  </div>
-                </form>
-              </div>
-
-              {/* Liste des pointages récents */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                <h3 className="font-bold mb-4" style={{ color: theme.gray[800] }}>Pointages récents</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Date</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>IADE</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Entrée</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Sortie</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Pause</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Total</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Commentaire</th>
-                        {canManageIades && <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {iadesPointages
-                        .filter(p => isIade ? p.iade_id === currentIade?.id : true)
-                        .sort((a, b) => b.date.localeCompare(a.date))
-                        .slice(0, 30)
-                        .map(p => {
-                          const iade = iades.find(i => i.id === p.iade_id);
-                          let totalHeures = '-';
-                          if (p.heure_entree && p.heure_sortie) {
-                            const [he, me] = p.heure_entree.split(':').map(Number);
-                            const [hs, ms] = p.heure_sortie.split(':').map(Number);
-                            const heures = (hs + ms/60) - (he + me/60) - (p.pause_minutes || 0) / 60;
-                            totalHeures = `${Math.floor(heures)}h${Math.round((heures % 1) * 60).toString().padStart(2, '0')}`;
-                          }
-                          return (
-                            <tr key={p.id} className="border-b hover:bg-gray-50">
-                              <td className="px-4 py-3 font-medium">{new Date(p.date).toLocaleDateString('fr-FR')}</td>
-                              <td className="px-4 py-3 text-sm">{iade?.name || '-'}</td>
-                              <td className="px-4 py-3 text-center text-sm">{p.heure_entree || '-'}</td>
-                              <td className="px-4 py-3 text-center text-sm">{p.heure_sortie || '-'}</td>
-                              <td className="px-4 py-3 text-center text-sm">{p.pause_minutes || 0} min</td>
-                              <td className="px-4 py-3 text-center text-sm font-bold">{totalHeures}</td>
-                              <td className="px-4 py-3 text-sm" style={{ color: theme.gray[500] }}>{p.commentaire || '-'}</td>
-                              {canManageIades && (
-                                <td className="px-4 py-3 text-right">
-                                  <button onClick={() => deletePointage(p.id)} className="p-1.5 rounded hover:bg-red-100">
-                                    <Trash2 className="w-4 h-4" style={{ color: theme.danger }} />
-                                  </button>
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                      {iadesPointages.length === 0 && (
-                        <tr><td colSpan={8} className="px-4 py-8 text-center text-sm" style={{ color: theme.gray[500] }}>Aucun pointage enregistré</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* VUE CONGÉS IADES */}
-          {currentView === 'iades-conges' && (
-            <div className="w-full">
-              {/* Résumé CP par IADE */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: '#7c3aed' }}>
-                    <CalendarOff className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold" style={{ color: theme.gray[800] }}>Solde de congés</h3>
-                    <p className="text-sm" style={{ color: theme.gray[500] }}>Année CP : {getAnneeCp(new Date())} (juin à mai)</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {iades.filter(i => i.actif && i.is_titulaire).map(iade => {
-                    const cpPris = iadesConges
-                      .filter(c => c.iade_id === iade.id && c.annee_cp === getAnneeCp(new Date()) && c.statut === 'valide' && c.type === 'cp')
-                      .reduce((sum, c) => sum + (c.nb_jours || 0), 0);
-                    const cpRestants = (iade.cp_annuels || 25) - cpPris;
-                    return (
-                      <div key={iade.id} className="p-4 rounded-xl" style={{ backgroundColor: theme.gray[50] }}>
-                        <div className="flex items-center gap-2 mb-2">
-                          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: iade.color }} />
-                          <span className="font-medium text-sm">{iade.name}</span>
-                        </div>
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-2xl font-bold" style={{ color: cpRestants < 5 ? theme.danger : theme.success }}>{cpRestants}</span>
-                          <span className="text-sm" style={{ color: theme.gray[500] }}>/ {iade.cp_annuels || 25} CP restants</span>
-                        </div>
-                        <div className="text-xs mt-1" style={{ color: theme.gray[400] }}>{cpPris} jours pris</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Formulaire nouveau congé */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-6 mb-6">
-                <h3 className="font-bold mb-4" style={{ color: theme.gray[800] }}>Nouveau congé</h3>
-                <form onSubmit={async (e) => {
-                  e.preventDefault();
-                  const form = e.target;
-                  const iadeId = isIade ? currentIade?.id : parseInt(form.iade_id.value);
-                  if (!iadeId) return showToast('Sélectionnez un IADE', 'error');
-                  
-                  await saveConge({
-                    iade_id: iadeId,
-                    date_debut: form.date_debut.value,
-                    date_fin: form.date_fin.value,
-                    type: form.type.value,
-                    commentaire: form.commentaire.value
-                  });
-                  form.reset();
-                }} className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                  {!isIade && (
-                    <div>
-                      <label className="block text-sm font-medium mb-1">IADE</label>
-                      <select name="iade_id" className="w-full px-3 py-2 border rounded-xl" required>
-                        <option value="">Sélectionner</option>
-                        {iades.filter(i => i.actif && i.is_titulaire).map(i => (
-                          <option key={i.id} value={i.id}>{i.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Du</label>
-                    <input type="date" name="date_debut" className="w-full px-3 py-2 border rounded-xl" required />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Au</label>
-                    <input type="date" name="date_fin" className="w-full px-3 py-2 border rounded-xl" required />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Type</label>
-                    <select name="type" className="w-full px-3 py-2 border rounded-xl">
-                      <option value="cp">CP</option>
-                      <option value="maladie">Maladie</option>
-                      <option value="autre">Autre</option>
-                    </select>
-                  </div>
-                  <div className="flex items-end">
-                    <button type="submit" className="w-full px-4 py-2 text-white rounded-xl" style={{ backgroundColor: theme.primary }}>
-                      Enregistrer
-                    </button>
-                  </div>
-                  <div className="md:col-span-5">
-                    <label className="block text-sm font-medium mb-1">Commentaire</label>
-                    <input type="text" name="commentaire" placeholder="Optionnel" className="w-full px-3 py-2 border rounded-xl" />
-                  </div>
-                </form>
-              </div>
-
-              {/* Liste des congés */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                <h3 className="font-bold mb-4" style={{ color: theme.gray[800] }}>Congés enregistrés</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>IADE</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Période</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Jours</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Type</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Statut</th>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Commentaire</th>
-                        {canManageIades && <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {iadesConges
-                        .filter(c => isIade ? c.iade_id === currentIade?.id : true)
-                        .sort((a, b) => b.date_debut.localeCompare(a.date_debut))
-                        .map(c => {
-                          const iade = iades.find(i => i.id === c.iade_id);
-                          return (
-                            <tr key={c.id} className="border-b hover:bg-gray-50">
-                              <td className="px-4 py-3 font-medium">{iade?.name || '-'}</td>
-                              <td className="px-4 py-3 text-sm">
-                                {new Date(c.date_debut).toLocaleDateString('fr-FR')} → {new Date(c.date_fin).toLocaleDateString('fr-FR')}
-                              </td>
-                              <td className="px-4 py-3 text-center font-bold">{c.nb_jours}</td>
-                              <td className="px-4 py-3 text-center">
-                                <span className={`px-2 py-1 rounded text-xs ${c.type === 'cp' ? 'bg-blue-100 text-blue-700' : c.type === 'maladie' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>
-                                  {c.type === 'cp' ? 'CP' : c.type === 'maladie' ? 'Maladie' : 'Autre'}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-center">
-                                <span className={`px-2 py-1 rounded text-xs ${c.statut === 'valide' ? 'bg-green-100 text-green-700' : c.statut === 'refuse' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                                  {c.statut === 'valide' ? '✓ Validé' : c.statut === 'refuse' ? '✗ Refusé' : '⏳ En attente'}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-sm" style={{ color: theme.gray[500] }}>{c.commentaire || '-'}</td>
-                              {canManageIades && (
-                                <td className="px-4 py-3 text-right">
-                                  {c.statut === 'en_attente' && (
-                                    <>
-                                      <button onClick={() => validerConge(c.id, 'valide')} className="p-1.5 rounded hover:bg-green-100 mr-1">
-                                        <Check className="w-4 h-4 text-green-600" />
-                                      </button>
-                                      <button onClick={() => validerConge(c.id, 'refuse')} className="p-1.5 rounded hover:bg-red-100 mr-1">
-                                        <X className="w-4 h-4 text-red-600" />
-                                      </button>
-                                    </>
-                                  )}
-                                  <button onClick={() => deleteConge(c.id)} className="p-1.5 rounded hover:bg-red-100">
-                                    <Trash2 className="w-4 h-4" style={{ color: theme.danger }} />
-                                  </button>
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                      {iadesConges.length === 0 && (
-                        <tr><td colSpan={7} className="px-4 py-8 text-center text-sm" style={{ color: theme.gray[500] }}>Aucun congé enregistré</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* VUE ADMIN IADES - Plages horaires */}
-          {currentView === 'iades-admin' && canManageIades && (
-            <div className="w-full">
-              <div className="bg-white rounded-2xl border border-gray-200 p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: theme.primary }}>
-                      <Settings className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold" style={{ color: theme.gray[800] }}>Plages horaires favorites</h3>
-                      <p className="text-sm" style={{ color: theme.gray[500] }}>Créneaux réutilisables pour la planification</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setEditingPlage({ actif: true, ordre: iadesPlagesFavorites.length + 1 })}
-                    className="flex items-center gap-2 px-4 py-2 text-white rounded-xl"
-                    style={{ backgroundColor: theme.accent }}
-                  >
-                    <Plus className="w-4 h-4" />
-                    Ajouter
-                  </button>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b" style={{ backgroundColor: theme.gray[50] }}>
-                        <th className="px-4 py-3 text-left text-sm font-semibold" style={{ color: theme.gray[600] }}>Nom</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Début</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Fin</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Durée</th>
-                        <th className="px-4 py-3 text-center text-sm font-semibold" style={{ color: theme.gray[600] }}>Couleur</th>
-                        <th className="px-4 py-3 text-right text-sm font-semibold" style={{ color: theme.gray[600] }}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {iadesPlagesFavorites.map(plage => {
-                        const [hd, md] = plage.heure_debut.split(':').map(Number);
-                        const [hf, mf] = plage.heure_fin.split(':').map(Number);
-                        const duree = (hf + mf/60) - (hd + md/60);
-                        return (
-                          <tr key={plage.id} className="border-b hover:bg-gray-50">
-                            <td className="px-4 py-3 font-medium">{plage.nom}</td>
-                            <td className="px-4 py-3 text-center text-sm">{plage.heure_debut}</td>
-                            <td className="px-4 py-3 text-center text-sm">{plage.heure_fin}</td>
-                            <td className="px-4 py-3 text-center text-sm font-bold">{Math.floor(duree)}h{Math.round((duree % 1) * 60).toString().padStart(2, '0')}</td>
-                            <td className="px-4 py-3 text-center">
-                              <div className="w-6 h-6 rounded mx-auto" style={{ backgroundColor: plage.couleur }} />
-                            </td>
-                            <td className="px-4 py-3 text-right">
-                              <button onClick={() => setEditingPlage(plage)} className="p-1.5 rounded hover:bg-gray-100 mr-1">
-                                <Edit2 className="w-4 h-4" style={{ color: theme.gray[500] }} />
-                              </button>
-                              <button onClick={() => deletePlage(plage.id)} className="p-1.5 rounded hover:bg-red-100">
-                                <Trash2 className="w-4 h-4" style={{ color: theme.danger }} />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {iadesPlagesFavorites.length === 0 && (
-                        <tr><td colSpan={6} className="px-4 py-8 text-center text-sm" style={{ color: theme.gray[500] }}>Aucune plage horaire définie</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
               </div>
             </div>
           )}
@@ -5862,337 +3998,6 @@ const AnesthesistScheduler = () => {
         </div>
       )}
 
-      {/* MODAL EDITION IADE */}
-      {editingIade && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="p-6 border-b flex items-center justify-between">
-              <h2 className="text-xl font-bold">{editingIade.id ? 'Modifier IADE' : 'Nouvel IADE'}</h2>
-              <button aria-label="Fermer" onClick={() => setEditingIade(null)} className="p-2 rounded-xl hover:bg-gray-100"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.target;
-              const data = {
-                name: form.name.value,
-                phone: form.phone.value,
-                email: form.email.value,
-                is_titulaire: form.is_titulaire.checked,
-                actif: form.actif.checked,
-                cp_annuels: parseInt(form.cp_annuels?.value) || 25
-              };
-              if (editingIade.id) {
-                await updateIade(editingIade.id, data);
-              } else {
-                await addIade(data);
-              }
-              setEditingIade(null);
-            }} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Nom complet</label>
-                <input name="name" defaultValue={editingIade.name || ''} required className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Téléphone</label>
-                <input name="phone" defaultValue={editingIade.phone || ''} className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Email</label>
-                <input name="email" type="email" defaultValue={editingIade.email || ''} className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">CP annuels</label>
-                <input name="cp_annuels" type="number" min="0" max="50" defaultValue={editingIade.cp_annuels || 25} className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <div className="flex gap-6">
-                <label className="flex items-center gap-2">
-                  <input name="is_titulaire" type="checkbox" defaultChecked={editingIade.is_titulaire} />
-                  <span className="text-sm">Titulaire</span>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input name="actif" type="checkbox" defaultChecked={editingIade.actif !== false} />
-                  <span className="text-sm">Actif</span>
-                </label>
-              </div>
-              <button type="submit" className="w-full py-2 text-white rounded-xl font-medium" style={{ backgroundColor: theme.accent }}>
-                {editingIade.id ? 'Enregistrer' : 'Créer'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL EDITION PLAGE HORAIRE */}
-      {editingPlage && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="p-6 border-b flex items-center justify-between">
-              <h2 className="text-xl font-bold">{editingPlage.id ? 'Modifier plage' : 'Nouvelle plage horaire'}</h2>
-              <button aria-label="Fermer" onClick={() => setEditingPlage(null)} className="p-2 rounded-xl hover:bg-gray-100"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.target;
-              const data = {
-                nom: form.nom.value,
-                heure_debut: form.heure_debut.value,
-                heure_fin: form.heure_fin.value,
-                couleur: form.couleur.value,
-                ordre: parseInt(form.ordre.value) || 0,
-                actif: true
-              };
-              if (editingPlage.id) data.id = editingPlage.id;
-              await savePlage(data);
-              setEditingPlage(null);
-            }} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Nom de la plage</label>
-                <input name="nom" defaultValue={editingPlage.nom || ''} required placeholder="Ex: Journée complète" className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Heure début</label>
-                  <input name="heure_debut" type="time" defaultValue={editingPlage.heure_debut || '07:30'} required className="w-full px-4 py-2 border rounded-xl" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Heure fin</label>
-                  <input name="heure_fin" type="time" defaultValue={editingPlage.heure_fin || '18:30'} required className="w-full px-4 py-2 border rounded-xl" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Couleur</label>
-                  <input name="couleur" type="color" defaultValue={editingPlage.couleur || '#3b82f6'} className="w-full h-10 border rounded-xl cursor-pointer" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Ordre d'affichage</label>
-                  <input name="ordre" type="number" min="0" defaultValue={editingPlage.ordre || 0} className="w-full px-4 py-2 border rounded-xl" />
-                </div>
-              </div>
-              <button type="submit" className="w-full py-2 text-white rounded-xl font-medium" style={{ backgroundColor: theme.accent }}>
-                {editingPlage.id ? 'Enregistrer' : 'Créer'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL EDITION INTERIMAIRE */}
-      {editingInterimaire && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="p-6 border-b flex items-center justify-between">
-              <h2 className="text-xl font-bold">{editingInterimaire.id ? 'Modifier intérimaire' : 'Nouvel intérimaire'}</h2>
-              <button aria-label="Fermer" onClick={() => setEditingInterimaire(null)} className="p-2 rounded-xl hover:bg-gray-100"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.target;
-              const data = {
-                name: form.name.value,
-                phone: form.phone.value,
-                email: form.email.value,
-                agence: form.agence.value,
-                specialite: form.specialite.value,
-                notes: form.notes.value,
-                actif: form.actif.checked
-              };
-              if (editingInterimaire.id) data.id = editingInterimaire.id;
-              await saveInterimaire(data);
-              setEditingInterimaire(null);
-            }} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Nom complet</label>
-                <input name="name" defaultValue={editingInterimaire.name || ''} required className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Agence d'intérim</label>
-                <input name="agence" defaultValue={editingInterimaire.agence || ''} placeholder="Ex: Appel Médical" className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Téléphone</label>
-                  <input name="phone" defaultValue={editingInterimaire.phone || ''} className="w-full px-4 py-2 border rounded-xl" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Email</label>
-                  <input name="email" type="email" defaultValue={editingInterimaire.email || ''} className="w-full px-4 py-2 border rounded-xl" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Spécialité</label>
-                <input name="specialite" defaultValue={editingInterimaire.specialite || ''} className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Notes</label>
-                <textarea name="notes" defaultValue={editingInterimaire.notes || ''} rows={2} className="w-full px-4 py-2 border rounded-xl" />
-              </div>
-              <label className="flex items-center gap-2">
-                <input name="actif" type="checkbox" defaultChecked={editingInterimaire.actif !== false} />
-                <span className="text-sm">Actif</span>
-              </label>
-              <button type="submit" className="w-full py-2 text-white rounded-xl font-medium" style={{ backgroundColor: theme.accent }}>
-                {editingInterimaire.id ? 'Enregistrer' : 'Créer'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL PLANIFICATION IADE */}
-      {showPlanningModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
-            <div className="p-6 border-b flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold">Planifier un IADE</h2>
-                <p className="text-sm" style={{ color: theme.gray[500] }}>
-                  {showPlanningModal.date?.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                </p>
-              </div>
-              <button aria-label="Fermer" onClick={() => setShowPlanningModal(null)} className="p-2 rounded-xl hover:bg-gray-100"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.target;
-              const typePersonnel = form.type_personnel.value;
-              const selectedId = parseInt(form.personnel_id.value);
-              const plageId = form.plage_id?.value ? parseInt(form.plage_id.value) : null;
-              
-              let heureDebut = form.heure_debut.value;
-              let heureFin = form.heure_fin.value;
-              
-              // Si une plage est sélectionnée, utiliser ses horaires
-              if (plageId) {
-                const plage = iadesPlagesFavorites.find(p => p.id === plageId);
-                if (plage) {
-                  heureDebut = plage.heure_debut;
-                  heureFin = plage.heure_fin;
-                }
-              }
-              
-              if (!selectedId || !heureDebut || !heureFin) {
-                showToast('Veuillez remplir tous les champs', 'error');
-                return;
-              }
-              
-              await assignIadeWithHoraires(
-                showPlanningModal.date, 
-                selectedId, 
-                heureDebut, 
-                heureFin, 
-                plageId,
-                typePersonnel === 'interimaire'
-              );
-              setShowPlanningModal(null);
-            }} className="p-6 space-y-4">
-              
-              {/* Type de personnel */}
-              <div>
-                <label className="block text-sm font-medium mb-2">Type de personnel</label>
-                <div className="flex gap-4">
-                  <label className="flex items-center gap-2">
-                    <input type="radio" name="type_personnel" value="titulaire" defaultChecked onChange={(e) => {
-                      document.getElementById('select_personnel').innerHTML = '<option value="">Sélectionner...</option>' + 
-                        iades.filter(i => i.actif && !showPlanningModal.assigned?.some(a => a.id === i.id)).map(i => 
-                          `<option value="${i.id}">${i.name}</option>`
-                        ).join('');
-                    }} />
-                    <span className="text-sm">IADE Titulaire</span>
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input type="radio" name="type_personnel" value="interimaire" onChange={(e) => {
-                      document.getElementById('select_personnel').innerHTML = '<option value="">Sélectionner...</option>' + 
-                        iadesInterimaires.filter(i => i.actif).map(i => 
-                          `<option value="${i.id}">${i.name} (${i.agence || 'Intérim'})</option>`
-                        ).join('');
-                    }} />
-                    <span className="text-sm">Intérimaire</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Sélection de la personne */}
-              <div>
-                <label className="block text-sm font-medium mb-1">IADE</label>
-                <select id="select_personnel" name="personnel_id" required className="w-full px-4 py-2 border rounded-xl">
-                  <option value="">Sélectionner...</option>
-                  {iades.filter(i => i.actif && !showPlanningModal.assigned?.some(a => a.id === i.id)).map(i => (
-                    <option key={i.id} value={i.id}>{i.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Choix des horaires */}
-              <div>
-                <label className="block text-sm font-medium mb-2">Horaires</label>
-                
-                {/* Plages favorites */}
-                {iadesPlagesFavorites.length > 0 && (
-                  <div className="mb-3">
-                    <p className="text-xs mb-2" style={{ color: theme.gray[500] }}>Plages favorites :</p>
-                    <div className="flex flex-wrap gap-2">
-                      {iadesPlagesFavorites.map(plage => (
-                        <button
-                          key={plage.id}
-                          type="button"
-                          onClick={() => {
-                            document.querySelector('input[name="plage_id"]').value = plage.id;
-                            document.querySelector('input[name="heure_debut"]').value = plage.heure_debut;
-                            document.querySelector('input[name="heure_fin"]').value = plage.heure_fin;
-                            // Mettre à jour le style du bouton sélectionné
-                            document.querySelectorAll('.plage-btn').forEach(btn => btn.classList.remove('ring-2', 'ring-offset-2'));
-                            document.getElementById(`plage-${plage.id}`).classList.add('ring-2', 'ring-offset-2');
-                          }}
-                          id={`plage-${plage.id}`}
-                          className="plage-btn px-3 py-2 rounded-lg text-sm font-medium text-white transition-all"
-                          style={{ backgroundColor: plage.couleur, ringColor: plage.couleur }}
-                        >
-                          {plage.nom}
-                          <span className="block text-xs opacity-80">{plage.heure_debut?.slice(0,5)} - {plage.heure_fin?.slice(0,5)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                
-                {/* Entrée manuelle */}
-                <div className="p-3 rounded-xl" style={{ backgroundColor: theme.gray[50] }}>
-                  <p className="text-xs mb-2" style={{ color: theme.gray[500] }}>Ou saisie manuelle :</p>
-                  <input type="hidden" name="plage_id" />
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs mb-1" style={{ color: theme.gray[600] }}>Début</label>
-                      <input 
-                        type="time" 
-                        name="heure_debut" 
-                        required 
-                        onChange={() => document.querySelector('input[name="plage_id"]').value = ''}
-                        className="w-full px-3 py-2 border rounded-lg text-sm" 
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs mb-1" style={{ color: theme.gray[600] }}>Fin</label>
-                      <input 
-                        type="time" 
-                        name="heure_fin" 
-                        required 
-                        onChange={() => document.querySelector('input[name="plage_id"]').value = ''}
-                        className="w-full px-3 py-2 border rounded-lg text-sm" 
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <button type="submit" className="w-full py-3 text-white rounded-xl font-medium" style={{ backgroundColor: theme.primary }}>
-                Ajouter au planning
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* MODAL ETP */}
       {showETPModal && (
         <ETPModal
@@ -6208,97 +4013,6 @@ const AnesthesistScheduler = () => {
           }}
           theme={theme}
         />
-      )}
-
-      {/* MODAL NOTIFICATIONS */}
-      {showNotifications && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex justify-end">
-          <div className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col">
-            <div className="p-6 border-b flex items-center justify-between">
-              <h2 className="text-xl font-bold">Notifications</h2>
-              <button aria-label="Fermer" onClick={() => setShowNotifications(false)} className="p-2 rounded-xl hover:bg-gray-100"><X className="w-5 h-5" /></button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {notifications.length === 0 ? (
-                <p className="p-8 text-center" style={{ color: theme.gray[500] }}>Aucune notification</p>
-              ) : notifications.map(n => (
-                <div key={n.id} className={`p-4 border-b ${n.read ? '' : 'bg-blue-50'}`}>
-                  <p className="font-semibold text-sm">{n.title}</p>
-                  <p className="text-sm mt-1" style={{ color: theme.gray[600] }}>{n.message}</p>
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-xs" style={{ color: theme.gray[400] }}>{new Date(n.created_at).toLocaleDateString('fr-FR')}</span>
-                    {!n.read && <button onClick={() => markNotificationRead(n.id)} className="text-xs" style={{ color: theme.accent }}>Marquer lu</button>}
-                  </div>
-                  {n.type === 'swap_request' && n.swap_request?.status === 'pending' && (
-                    <div className="flex gap-2 mt-3">
-                      <button onClick={() => respondToSwap(n.swap_request_id, 'accepted')} className="px-3 py-1.5 text-white text-sm rounded-lg" style={{ backgroundColor: theme.success }}>Accepter</button>
-                      <button onClick={() => respondToSwap(n.swap_request_id, 'rejected')} className="px-3 py-1.5 text-white text-sm rounded-lg" style={{ backgroundColor: theme.danger }}>Refuser</button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL SWAP */}
-      {showSwapModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
-            <div className="p-6 border-b flex items-center justify-between">
-              <h2 className="text-xl font-bold">Demander un échange</h2>
-              <button aria-label="Fermer" onClick={() => setShowSwapModal(false)} className="p-2 rounded-xl hover:bg-gray-100"><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.target;
-              await handleSwapRequest({
-                requester_id: currentUser.id,
-                target_id: parseInt(form.target.value),
-                date_start: form.date_start.value,
-                date_end: form.date_end.value,
-                shift: form.shift.value,
-                message: form.message.value
-              });
-              setShowSwapModal(false);
-            }} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Date début</label>
-                  <input type="date" name="date_start" required className="w-full px-3 py-2 border rounded-xl" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Date fin</label>
-                  <input type="date" name="date_end" required className="w-full px-3 py-2 border rounded-xl" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Type de poste</label>
-                <select name="shift" className="w-full px-3 py-2 border rounded-xl">
-                  <option value="all">Tous</option>
-                  <option value="bloc">Bloc</option>
-                  <option value="consultation">Consultation</option>
-                  <option value="astreinte">Astreinte</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Échanger avec</label>
-                <select name="target" required className="w-full px-3 py-2 border rounded-xl">
-                  <option value="">Sélectionner...</option>
-                  {anesthesists.filter(a => a.id !== currentUser?.id && a.role !== 'viewer').map(a => (
-                    <option key={a.id} value={a.id}>{a.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Message (optionnel)</label>
-                <textarea name="message" className="w-full px-3 py-2 border rounded-xl" rows={2} />
-              </div>
-              <button type="submit" className="w-full py-3 text-white rounded-xl font-medium" style={{ backgroundColor: theme.primary }}>Envoyer</button>
-            </form>
-          </div>
-        </div>
       )}
 
       {/* MODAL ÉDITION REMPLAÇANT */}
@@ -6448,21 +4162,6 @@ const AnesthesistScheduler = () => {
                     onChange={(e) => setEditingAnesth({...editingAnesth, etp: parseInt(e.target.value) / 100})}
                     className="w-full px-3 py-2 border rounded-xl"
                   />
-                </div>
-              )}
-              {editingAnesth.role !== 'viewer' && (
-                <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: theme.gray[50] }}>
-                  <input
-                    type="checkbox"
-                    id="is_iade_admin"
-                    checked={editingAnesth.is_iade_admin || false}
-                    onChange={(e) => setEditingAnesth({...editingAnesth, is_iade_admin: e.target.checked})}
-                    className="w-5 h-5 rounded"
-                  />
-                  <label htmlFor="is_iade_admin" className="cursor-pointer">
-                    <div className="font-medium text-sm">Admin IADE</div>
-                    <div className="text-xs" style={{ color: theme.gray[500] }}>Peut gérer le planning et les accès des IADEs</div>
-                  </label>
                 </div>
               )}
             </div>
